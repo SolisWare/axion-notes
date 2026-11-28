@@ -53,6 +53,9 @@ const translations: Record<string, string> = {
   options: "Options...",
   restore: "Restore",
   restoreBackup: "Restore backup…",
+  restoreCheckpoint: "Restore checkpoint…",
+  restoreCheckpointAvailable: "Recovery checkpoint created at {{date}} at {{time}}",
+  restoreCheckpointWarning: "This replaces your current notes, preferences, and window layout with the saved recovery checkpoint. Axion Notes will restart when the restore is complete.",
   restoreBackupFailed: "Couldn't access the backup or write the restored data. Try again.",
   restoreBackupInvalidArchive: "The selected file is not a valid Axion Notes backup.",
   restoreBackupPasswordInstructions: "Enter your encryption password to restore this backup.",
@@ -108,6 +111,33 @@ describe("Backups", () => {
 
     expect(await screen.findByText("Last backup restored")).toBeInTheDocument();
     expect(screen.getByText("11/7/2026 at 12:00 PM")).toBeInTheDocument();
+  });
+
+  it("offers the validated recovery checkpoint as a replacement restore", async () => {
+    const user = userEvent.setup();
+    const desktopApi = installDesktopApiMock({
+      restore: {
+        apply: vi.fn().mockResolvedValue({
+          state: { lastRestoredAt: "2026-11-28T12:30:00.000Z", version: 1 },
+          status: "applied"
+        }),
+        getCheckpointState: vi.fn().mockResolvedValue({ createdAt: "2026-11-28T12:00:00.000Z" })
+      }
+    });
+
+    render(<Backups appSettings={defaultAppSettings} theme={SystemTheme.LIGHT} />);
+
+    const checkpointButton = await screen.findByRole("button", { name: "Restore checkpoint…" });
+    expect(screen.getByText("Recovery checkpoint created at 11/28/2026 at 12:00 PM")).toBeInTheDocument();
+    await user.click(checkpointButton);
+    await user.click(within(await screen.findByRole("dialog", { name: "Restore checkpoint…" })).getByRole("button", { name: "Restore checkpoint…" }));
+
+    expect(desktopApi.restore.apply).toHaveBeenCalledWith("restore-checkpoint", {
+      notesMode: "replaceCurrent",
+      password: undefined,
+      settingsMode: "restoreBackup"
+    });
+    expect(desktopApi.appWindow.restart).toHaveBeenCalledWith({ preserveMainWindowState: true });
   });
 
   it("opens setup options with defaults and initializes only after they are saved", async () => {

@@ -332,6 +332,9 @@ export class NoteService {
    * Encrypted libraries require their current password when they are locked.
    */
   public async replaceNotes(notes: NoteType[], password?: string, onProgress?: NoteProcessingProgressListener): Promise<void> {
+    await this.plaintextWriteQueue;
+    await this.encryptedWriteQueue;
+
     if (!this.notesEncryptionEnabled) {
       await this.writePlaintextLayoutToStaging(notes, undefined, undefined, onProgress);
       await this.verifyPlaintextStaging(notes);

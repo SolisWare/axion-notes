@@ -73,6 +73,25 @@ describe("restoreArchive", () => {
     expect(archive.appSettings).not.toHaveProperty("showNoteTitles");
   });
 
+  it("uses current defaults for clipboard privacy preferences absent from earlier backups", () => {
+    const archiveFiles = createArchiveFiles({
+      appSettings: defaultAppSettings,
+      contentSelection: { appSettings: true, mainWindowState: false }
+    });
+    const preferences = getFile(archiveFiles, "app-preferences.json");
+    const legacyPreferences = JSON.parse(preferences.content) as Record<string, unknown>;
+    delete legacyPreferences.clipboardClearDelay;
+    delete legacyPreferences.clearCopiedTextOnLockEnabled;
+    preferences.content = JSON.stringify(legacyPreferences);
+
+    const archive = parseBackupArchive(archiveFiles);
+
+    expect(archive.appSettings).toMatchObject({
+      clipboardClearDelay: defaultAppSettings.clipboardClearDelay,
+      clearCopiedTextOnLockEnabled: defaultAppSettings.clearCopiedTextOnLockEnabled
+    });
+  });
+
   it("rejects missing, unknown, and duplicate archive entries", () => {
     const archive = createArchiveFiles();
 

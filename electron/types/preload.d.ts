@@ -29,6 +29,7 @@ import { RestoreInspectResult } from '../../src/types/RestoreInspectResult';
 import { RestoreApplyOptions } from '../../src/types/RestoreApplyOptions';
 import { RestoreState } from '../../src/types/RestoreState';
 import { RestoreProgressEvent } from '../../src/types/RestoreProgressEvent';
+import { RestoreCheckpointState } from '../../src/types/RestoreCheckpointState';
 import { AppRestartOptions } from '../../src/types/AppRestartOptions';
 
 export interface IElectronAPI {
@@ -53,6 +54,7 @@ export interface IElectronAPI {
   restore: {
     apply: (archivePath: string, options: RestoreApplyOptions) => Promise<RestoreApplyResult>;
     chooseArchive: () => Promise<RestoreChooseResult>;
+    getCheckpointState: () => Promise<RestoreCheckpointState | undefined>;
     getState: () => Promise<RestoreState | undefined>;
     inspect: (archivePath: string, password?: string) => Promise<RestoreInspectResult>;
     onProgress: (callback: (progress: RestoreProgressEvent) => void) => () => void;

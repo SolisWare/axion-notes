@@ -197,6 +197,51 @@ describe("RestoreService", () => {
       { phase: RestoreProgressPhase.FINALIZING, progress: 100 }
     ]);
   });
+
+  it("creates a recovery checkpoint before replacing any notes", async () => {
+    const context = createContext([createNote("current", "Current")]);
+    const createCheckpoint = vi.fn().mockResolvedValue(undefined);
+    const service = new RestoreService(
+      context.noteService as unknown as NoteService,
+      context.settingsService as unknown as SettingsService,
+      context.restoreStateStorage as unknown as RestoreStateStorage,
+      "main-window-state.json",
+      undefined,
+      undefined,
+      undefined,
+      { createCheckpoint } as never
+    );
+
+    await service.applyRestore(createArchive(), {
+      notesMode: RestoreNotesMode.REPLACE_CURRENT,
+      settingsMode: RestoreSettingsMode.KEEP_CURRENT
+    });
+
+    expect(createCheckpoint).toHaveBeenCalledWith(undefined);
+    expect(createCheckpoint.mock.invocationCallOrder[0]).toBeLessThan(context.noteService.replaceNotes.mock.invocationCallOrder[0]);
+  });
+
+  it("does not replace a recovery checkpoint while restoring it", async () => {
+    const context = createContext([createNote("current", "Current")]);
+    const createCheckpoint = vi.fn().mockResolvedValue(undefined);
+    const service = new RestoreService(
+      context.noteService as unknown as NoteService,
+      context.settingsService as unknown as SettingsService,
+      context.restoreStateStorage as unknown as RestoreStateStorage,
+      "main-window-state.json",
+      undefined,
+      undefined,
+      undefined,
+      { createCheckpoint } as never
+    );
+
+    await service.applyRestore(createArchive(), {
+      notesMode: RestoreNotesMode.REPLACE_CURRENT,
+      settingsMode: RestoreSettingsMode.KEEP_CURRENT
+    }, undefined, false);
+
+    expect(createCheckpoint).not.toHaveBeenCalled();
+  });
 });
 
 function createContext(currentNotes: ReturnType<typeof createNote>[], currentSettings = defaultAppSettings) {

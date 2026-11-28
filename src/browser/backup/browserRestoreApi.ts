@@ -133,6 +133,8 @@ export function createBrowserRestoreApi(options: BrowserRestoreApiOptions = {}) 
 
     getState: async (): Promise<RestoreState | undefined> => loadRestoreState(),
 
+    getCheckpointState: async () => undefined,
+
     onProgress: (): (() => void) => () => undefined,
 
     inspect: async (archiveReference: string): Promise<RestoreInspectResult> => {

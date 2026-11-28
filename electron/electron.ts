@@ -39,6 +39,7 @@ import { BackupStateStorage } from "./storage/BackupStateStorage";
 import { BackupArchiveReader } from "./storage/BackupArchiveReader";
 import { RestoreService } from "./storage/RestoreService";
 import { RestoreStateStorage } from "./storage/RestoreStateStorage";
+import { RestoreCheckpointService } from "./storage/RestoreCheckpointService";
 import { ClipboardPrivacyService } from "./security/ClipboardPrivacyService";
 import { registerClipboardPrivacyShutdown } from "./security/clipboardPrivacyShutdown";
 import { registerStorageMigrationGuard } from "./storage/StorageMigrationGuard";
@@ -162,7 +163,8 @@ app.on("ready", async () => {
   const backupArchiveService = new BackupArchiveService(appBackupDir, backupStateStorage, noteService, settingsService, mainWindowStateFilePath);
   const backupArchiveReader = new BackupArchiveReader();
   const restoreStateStorage = new RestoreStateStorage(appBackupDir);
-  const restoreService = new RestoreService(noteService, settingsService, restoreStateStorage, mainWindowStateFilePath);
+  const restoreCheckpointService = new RestoreCheckpointService(appBackupDir, backupArchiveService, backupArchiveReader);
+  const restoreService = new RestoreService(noteService, settingsService, restoreStateStorage, mainWindowStateFilePath, undefined, undefined, undefined, restoreCheckpointService);
   const clipboardPrivacyService = new ClipboardPrivacyService(
     undefined,
     undefined,
@@ -215,6 +217,7 @@ app.on("ready", async () => {
     },
     passwordService,
     restoreService,
+    restoreCheckpointService,
     restoreStateStorage,
     settingsService
   });

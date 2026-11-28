@@ -6,6 +6,7 @@
  */
 export enum RestoreProgressPhase {
   READING_ARCHIVE = "readingArchive",
+  CREATING_CHECKPOINT = "creatingCheckpoint",
   PREPARING = "preparing",
   PROCESSING_NOTES = "processingNotes",
   RESTORING_PREFERENCES = "restoringPreferences",

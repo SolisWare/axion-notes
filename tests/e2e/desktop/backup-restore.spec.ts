@@ -22,7 +22,7 @@ const archivedNote: NoteType = {
   title: "Archived E2E note"
 };
 const laterNote: NoteType = {
-  bgcolor: "blue",
+  bgcolor: "indigo",
   content: "This note was created after the archive.",
   createdOn: new Date("2026-11-07T11:00:00.000Z"),
   id: "backup-restore-later-note",
@@ -67,22 +67,34 @@ test.describe("Backup restore", () => {
 
     await settingsPage.getByRole("button", { name: "Restore backup…" }).click();
 
-    const reviewDialog = await settingsPage.getByRole("dialog", { name: "Restore backup…" });
+    const reviewDialog = settingsPage.getByRole("dialog", { name: "Restore backup…" }).filter({
+      has: settingsPage.getByRole("radio", { name: "Replace current notes" })
+    });
     await expect(reviewDialog.getByRole("radio", { name: "Add backup notes" })).toBeChecked();
     await expect(reviewDialog.getByRole("radio", { name: "Restore backup preferences" })).toBeChecked();
     await expect(reviewDialog.getByRole("button", { name: "Restore backup…" })).toBeEnabled();
     await reviewDialog.getByRole("radio", { name: "Replace current notes" }).check();
     await reviewDialog.getByRole("radio", { name: "Restore backup preferences" }).check();
+    await expect(reviewDialog.getByRole("radio", { name: "Replace current notes" })).toBeChecked();
+    await expect(reviewDialog.getByRole("radio", { name: "Restore backup preferences" })).toBeChecked();
     await reviewDialog.getByRole("button", { name: "Restore backup…" }).click();
+    await expect(reviewDialog).toBeHidden();
 
-    const confirmationDialog = await settingsPage.getByRole("dialog", { name: "Restore backup…" });
+    const confirmationDialog = settingsPage.getByRole("dialog", { name: "Restore backup…" }).filter({
+      hasText: "This replaces data according to the selected restore options."
+    });
     await confirmationDialog.getByRole("button", { name: "Restore backup…" }).click();
 
-    await expectNotes(desktopApp.page, [archivedNote]);
     await expect.poll(() => settingsPage.evaluate(async () => window.api.restore.getState())).toMatchObject({
       lastRestoredAt: expect.any(String),
       version: 1
     });
+    await expectNotes(desktopApp.page, [archivedNote]);
+    await expect(settingsPage.getByRole("button", { name: "Restore checkpoint…" })).toBeVisible();
+    await settingsPage.getByRole("button", { name: "Restore checkpoint…" }).click();
+    await settingsPage.getByRole("dialog", { name: "Restore checkpoint…" }).getByRole("button", { name: "Restore checkpoint…" }).click();
+
+    await expectNotes(desktopApp.page, [archivedNote, laterNote]);
   });
 
   test("restores an external backup without configuring backup creation", async () => {

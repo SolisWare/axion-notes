@@ -16,8 +16,11 @@ import { RestoreChooseResult, RestoreChooseStatus } from "../../src/types/Restor
 import { RestoreInspectResult, RestoreInspectStatus } from "../../src/types/RestoreInspectResult";
 import { RestoreState } from "../../src/types/RestoreState";
 import { RestoreProgressEvent, RestoreProgressPhase } from "../../src/types/RestoreProgressEvent";
+import { RestoreCheckpointState } from "../../src/types/RestoreCheckpointState";
+import { RESTORE_CHECKPOINT_REFERENCE } from "../../src/backup/restoreCheckpoint";
 import { channels } from "./channels";
 import { protectedHandle } from "./protectedIpc";
+import { RestoreCheckpointService } from "../storage/RestoreCheckpointService";
 
 type RestoreIpcOptions = {
   backupArchiveReader: BackupArchiveReader;
@@ -25,11 +28,16 @@ type RestoreIpcOptions = {
   noteService: NoteService;
   restoreStateStorage: RestoreStateStorage;
   restoreService: RestoreService;
+  restoreCheckpointService: RestoreCheckpointService;
 };
 
 export function registerRestoreIpc(options: RestoreIpcOptions): void {
   protectedHandle<RestoreState | undefined, []>(channels.restore.getState, { ...options, fallback: undefined }, async () => {
     return options.restoreStateStorage.getState();
+  });
+
+  protectedHandle<RestoreCheckpointState | undefined, []>(channels.restore.getCheckpointState, { ...options, fallback: undefined }, async () => {
+    return options.restoreCheckpointService.getState();
   });
 
   protectedHandle<RestoreChooseResult, []>(channels.restore.chooseArchive, { ...options, fallback: { status: RestoreChooseStatus.FAILED } }, async (event) => {
@@ -55,13 +63,19 @@ export function registerRestoreIpc(options: RestoreIpcOptions): void {
 
     try {
       sendRestoreProgress(event, { phase: RestoreProgressPhase.READING_ARCHIVE, progress: 0 });
-      const archive = await options.backupArchiveReader.readArchive(archivePath);
+      const resolvedArchivePath = await resolveArchivePath(archivePath, options.restoreCheckpointService);
+      const archive = await options.backupArchiveReader.readArchive(resolvedArchivePath);
 
       if (!options.noteService.isEncryptionUnlocked() && !await options.noteService.verifyEncryptionPassword(restoreOptions.password!)) {
         return { status: RestoreApplyStatus.INVALID_PASSWORD };
       }
 
-      const state = await options.restoreService.applyRestore(archive, restoreOptions, (progress) => sendRestoreProgress(event, progress));
+      const state = await options.restoreService.applyRestore(
+        archive,
+        restoreOptions,
+        (progress) => sendRestoreProgress(event, progress),
+        archivePath !== RESTORE_CHECKPOINT_REFERENCE
+      );
 
       return { state, status: RestoreApplyStatus.APPLIED };
     } catch (err) {
@@ -72,7 +86,8 @@ export function registerRestoreIpc(options: RestoreIpcOptions): void {
 
   protectedHandle<RestoreInspectResult, [string, string?]>(channels.restore.inspect, { ...options, fallback: { status: RestoreInspectStatus.FAILED } }, async (_event, archivePath, password) => {
     try {
-      const archive = await options.backupArchiveReader.readArchive(archivePath);
+      const resolvedArchivePath = await resolveArchivePath(archivePath, options.restoreCheckpointService);
+      const archive = await options.backupArchiveReader.readArchive(resolvedArchivePath);
 
       if (!options.noteService.isEncryptionUnlocked() && !password) {
         return { status: RestoreInspectStatus.PASSWORD_REQUIRED };
@@ -88,6 +103,20 @@ export function registerRestoreIpc(options: RestoreIpcOptions): void {
       return { status: getInspectFailureStatus(err) };
     }
   });
+}
+
+async function resolveArchivePath(archivePath: string, restoreCheckpointService: RestoreCheckpointService): Promise<string> {
+  if (archivePath !== RESTORE_CHECKPOINT_REFERENCE) {
+    return archivePath;
+  }
+
+  const checkpointPath = await restoreCheckpointService.getArchivePathIfAvailable();
+
+  if (!checkpointPath) {
+    throw new Error("A restore checkpoint is not available.");
+  }
+
+  return checkpointPath;
 }
 
 function sendRestoreProgress(event: Electron.IpcMainInvokeEvent, progress: RestoreProgressEvent): void {

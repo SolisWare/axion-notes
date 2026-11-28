@@ -42,6 +42,7 @@ export function createDesktopApiMock(overrides: DesktopApiMockOverrides = {}): I
     restore: {
       apply: vi.fn().mockResolvedValue({ status: "failed" }),
       chooseArchive: vi.fn().mockResolvedValue({ status: "cancelled" }),
+      getCheckpointState: vi.fn().mockResolvedValue(undefined),
       getState: vi.fn().mockResolvedValue(undefined),
       inspect: vi.fn().mockResolvedValue({ status: "failed" }),
       onProgress: vi.fn(() => unsubscribe)

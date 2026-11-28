@@ -7,6 +7,7 @@
 import { AppThemePreference } from "../settings/AppThemePreference";
 import { AppSettings } from "../settings/AppSettings";
 import { AppWindowState } from "../settings/AppWindowState";
+import { ClipboardClearDelay } from "../settings/ClipboardClearDelay";
 import { defaultAppSettings } from "../settings/defaultSettings";
 import { NoteFontPreference } from "../settings/NoteFontPreference";
 import { NoteLayoutPreference } from "../settings/NoteLayoutPreference";
@@ -32,6 +33,7 @@ const mainWindowStateFileName = "main-window-state.json";
 const requiredFileNames = [manifestFileName, notesFileName, noteOrderFileName] as const;
 const allowedFileNames = new Set<string>([...requiredFileNames, appPreferencesFileName, mainWindowStateFileName]);
 const legacyBackupPreferenceKeys = ["noteContentFontSize", "noteTitleFont", "noteTitleFontSize", "showNoteTitles"] as const;
+const optionalBackupPreferenceKeys = ["clipboardClearDelay", "clearCopiedTextOnLockEnabled"] as const;
 const noteIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
 export type BackupArchiveFile = {
@@ -222,10 +224,10 @@ function parseNote(value: unknown): NoteType {
   } as NoteType;
 }
 
-function isBackupPreferences(value: unknown): value is BackupPreferences {
+function isBackupPreferences(value: unknown): value is Partial<BackupPreferences> {
   if (!isRecord(value)
     || !hasOnlyAllowedKeys(value, [...getBackupPreferenceKeys(), ...legacyBackupPreferenceKeys])
-    || !getBackupPreferenceKeys().every((key) => Object.hasOwn(value, key))) {
+    || getRequiredBackupPreferenceKeys().some((key) => !Object.hasOwn(value, key))) {
     return false;
   }
 
@@ -245,6 +247,8 @@ function isBackupPreferences(value: unknown): value is BackupPreferences {
     && NOTE_TITLE_FONT_SIZE_OPTIONS.includes(value.titleFontSize as never)
     && isEnumValue(NoteSizePreference, value.noteSize)
     && typeof value.dragAndDropSortingEnabled === "boolean"
+    && (value.clipboardClearDelay === undefined || isEnumValue(ClipboardClearDelay, value.clipboardClearDelay))
+    && (value.clearCopiedTextOnLockEnabled === undefined || typeof value.clearCopiedTextOnLockEnabled === "boolean")
     && typeof value.showTitles === "boolean"
     && typeof value.showNoteFooters === "boolean"
     && isEnumValue(NoteLayoutPreference, value.noteLayout)
@@ -253,6 +257,10 @@ function isBackupPreferences(value: unknown): value is BackupPreferences {
 
 function getBackupPreferenceKeys(): string[] {
   return Object.keys(getBackupPreferences(defaultAppSettings));
+}
+
+function getRequiredBackupPreferenceKeys(): string[] {
+  return getBackupPreferenceKeys().filter((key) => !optionalBackupPreferenceKeys.includes(key as typeof optionalBackupPreferenceKeys[number]));
 }
 
 function isAppWindowState(value: unknown): value is AppWindowState {

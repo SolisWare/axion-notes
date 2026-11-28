@@ -25,6 +25,7 @@ import { SettingsService } from "../storage/SettingsService";
 import { BackupArchiveReader } from "../storage/BackupArchiveReader";
 import { RestoreService } from "../storage/RestoreService";
 import { RestoreStateStorage } from "../storage/RestoreStateStorage";
+import { RestoreCheckpointService } from "../storage/RestoreCheckpointService";
 import { ClipboardPrivacyService } from "../security/ClipboardPrivacyService";
 
 type IpcHandlerOptions = {
@@ -41,6 +42,7 @@ type IpcHandlerOptions = {
   onSettingsChange?: (settings: AppSettings) => void;
   passwordService: PasswordService;
   restoreService: RestoreService;
+  restoreCheckpointService: RestoreCheckpointService;
   restoreStateStorage: RestoreStateStorage;
   settingsService: SettingsService;
 };
@@ -61,7 +63,8 @@ export function registerIpcHandlers(options: IpcHandlerOptions): void {
     lockStateService: options.lockStateService,
     noteService: options.noteService,
     restoreStateStorage: options.restoreStateStorage,
-    restoreService: options.restoreService
+    restoreService: options.restoreService,
+    restoreCheckpointService: options.restoreCheckpointService
   });
   registerAppWindowIpc({
     lockStateService: options.lockStateService,

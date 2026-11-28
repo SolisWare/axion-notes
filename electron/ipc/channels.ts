@@ -26,6 +26,7 @@ export const channels = {
   restore: {
     apply: "restore.apply",
     chooseArchive: "restore.chooseArchive",
+    getCheckpointState: "restore.getCheckpointState",
     getState: "restore.getState",
     inspect: "restore.inspect",
     onProgress: "restore.onProgress"

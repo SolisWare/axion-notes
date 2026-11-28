@@ -98,6 +98,19 @@ describe("BackupArchiveService", () => {
     });
   });
 
+  it("creates a full restore checkpoint archive that can be read back", async () => {
+    const { backupDirectory, service, settingsService } = await createService(true);
+    const checkpointPath = path.join(backupDirectory, "restore-checkpoint.zip.pending");
+    settingsService.getSettings.mockResolvedValue(defaultAppSettings);
+
+    await service.createRestoreCheckpoint(checkpointPath);
+
+    await expect(new BackupArchiveReader().readArchive(checkpointPath)).resolves.toMatchObject({
+      noteOrder: ["note-1"],
+      notes: [{ content: "Backup content", id: "note-1" }]
+    });
+  });
+
   it("archives selected app preferences and main-window state without security settings", async () => {
     const { mainWindowStateFilePath, noteService, service, settingsService, stateStorage, backupDirectory } = await createService(true);
     const settings = {

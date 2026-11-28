@@ -10,6 +10,7 @@ import { RestoreChooseResult } from "../../src/types/RestoreChooseResult";
 import { RestoreInspectResult } from "../../src/types/RestoreInspectResult";
 import { RestoreState } from "../../src/types/RestoreState";
 import { RestoreProgressEvent } from "../../src/types/RestoreProgressEvent";
+import { RestoreCheckpointState } from "../../src/types/RestoreCheckpointState";
 import { channels } from "../ipc/channels";
 import { off, on, receive } from "./ipcHelpers";
 
@@ -24,6 +25,10 @@ export const restoreApi = {
 
   getState: async (): Promise<RestoreState | undefined> => {
     return receive<RestoreState | undefined>(channels.restore.getState);
+  },
+
+  getCheckpointState: async (): Promise<RestoreCheckpointState | undefined> => {
+    return receive<RestoreCheckpointState | undefined>(channels.restore.getCheckpointState);
   },
 
   inspect: async (archivePath: string, password?: string): Promise<RestoreInspectResult> => {

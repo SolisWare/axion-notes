@@ -13,6 +13,7 @@ import { BackupDeleteResult, BackupDeleteStatus } from "../../src/types/BackupDe
 import { BackupSaveResult, BackupSaveStatus } from "../../src/types/BackupSaveResult";
 import { BackupState } from "../../src/types/BackupState";
 import { BackupSource } from "../../src/types/BackupSource";
+import { BackupContentSelection } from "../../src/types/BackupContentSelection";
 import { NoteType } from "../../src/types/NoteType";
 import { readMainWindowState } from "../windows/mainWindowState";
 import { NoteService } from "./NoteService";
@@ -60,7 +61,7 @@ export class BackupArchiveService {
     const createdAt = this.getCurrentDate().toISOString();
 
     try {
-      await this.writeArchive(state, notes, createdAt);
+      await this.writeArchive(path.join(this.backupDirectory, BACKUP_ARCHIVE_FILE_NAME), state.contentSelection, notes, createdAt);
       const updatedState: BackupState = {
         ...state,
         lastBackupCreatedAt: createdAt
@@ -117,10 +118,24 @@ export class BackupArchiveService {
     }
   }
 
-  private async writeArchive(state: BackupState, notes: NoteType[], createdAt: string): Promise<void> {
-    await fs.promises.mkdir(this.backupDirectory, { recursive: true });
+  /**
+   * Creates a full internal archive used to recover the current state before a restore.
+   */
+  public async createRestoreCheckpoint(destinationPath: string, password?: string): Promise<void> {
+    if (!this.noteService.isEncryptionUnlocked() && !password) {
+      throw new Error("An encryption password is required to create a restore checkpoint.");
+    }
 
-    const archivePath = path.join(this.backupDirectory, BACKUP_ARCHIVE_FILE_NAME);
+    const notes = await this.noteService.getNotesForBackup(password);
+    await this.writeArchive(destinationPath, {
+      appSettings: true,
+      mainWindowState: true
+    }, notes, this.getCurrentDate().toISOString());
+  }
+
+  private async writeArchive(archivePath: string, contentSelection: BackupContentSelection, notes: NoteType[], createdAt: string): Promise<void> {
+    await fs.promises.mkdir(path.dirname(archivePath), { recursive: true });
+
     const temporaryArchivePath = `${archivePath}.tmp`;
     const zip = new yazl.ZipFile();
     const output = fs.createWriteStream(temporaryArchivePath);
@@ -131,16 +146,16 @@ export class BackupArchiveService {
     });
 
     zip.outputStream.pipe(output);
-    const appSettings = state.contentSelection.appSettings
+    const appSettings = contentSelection.appSettings
       ? await this.settingsService.getSettings()
       : undefined;
-    const mainWindowState = state.contentSelection.mainWindowState
+    const mainWindowState = contentSelection.mainWindowState
       ? readMainWindowState(this.mainWindowStateFilePath)
       : undefined;
 
     createBackupArchiveEntries({
       appSettings,
-      contentSelection: state.contentSelection,
+      contentSelection,
       createdAt,
       mainWindowState,
       notes,

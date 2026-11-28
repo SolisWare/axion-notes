@@ -13,6 +13,7 @@ import { RestoreChooseStatus } from "../../../../src/types/RestoreChooseResult";
 import { RestoreInspectStatus } from "../../../../src/types/RestoreInspectResult";
 import { RestoreNotesMode } from "../../../../src/types/RestoreNotesMode";
 import { RestoreSettingsMode } from "../../../../src/types/RestoreSettingsMode";
+import { RESTORE_CHECKPOINT_REFERENCE } from "../../../../src/backup/restoreCheckpoint";
 
 const { fromWebContents, handlers, showOpenDialog } = vi.hoisted(() => ({
   fromWebContents: vi.fn(() => undefined),
@@ -54,6 +55,36 @@ describe("restore IPC", () => {
       version: 1
     });
     expect(restoreStateStorage.getState).toHaveBeenCalledOnce();
+  });
+
+  it("returns validated checkpoint metadata and restores the checkpoint without replacing it", async () => {
+    const archive = { notes: [] };
+    const restoreCheckpointService = {
+      getArchivePathIfAvailable: vi.fn().mockResolvedValue("/tmp/restore-checkpoint.zip"),
+      getState: vi.fn().mockResolvedValue({ createdAt: "2026-11-28T10:00:00.000Z" })
+    };
+    const backupArchiveReader = { readArchive: vi.fn().mockResolvedValue(archive) };
+    const restoreService = { applyRestore: vi.fn().mockResolvedValue({ lastRestoredAt: "2026-11-28T11:00:00.000Z", version: 1 }), inspectRestore: vi.fn().mockResolvedValue({}) };
+    registerRestoreIpc({
+      backupArchiveReader,
+      lockStateService: { getIsLocked: vi.fn(() => false) },
+      noteService: { isEncryptionUnlocked: vi.fn(() => true) },
+      restoreCheckpointService,
+      restoreStateStorage: { getState: vi.fn() },
+      restoreService
+    } as never);
+
+    await expect(invoke(channels.restore.getCheckpointState)).resolves.toEqual({ createdAt: "2026-11-28T10:00:00.000Z" });
+    await expect(invoke(channels.restore.apply, RESTORE_CHECKPOINT_REFERENCE, {
+      notesMode: RestoreNotesMode.REPLACE_CURRENT,
+      settingsMode: RestoreSettingsMode.RESTORE_BACKUP
+    })).resolves.toEqual({ state: { lastRestoredAt: "2026-11-28T11:00:00.000Z", version: 1 }, status: RestoreApplyStatus.APPLIED });
+
+    expect(backupArchiveReader.readArchive).toHaveBeenCalledWith("/tmp/restore-checkpoint.zip");
+    expect(restoreService.applyRestore).toHaveBeenCalledWith(archive, {
+      notesMode: RestoreNotesMode.REPLACE_CURRENT,
+      settingsMode: RestoreSettingsMode.RESTORE_BACKUP
+    }, expect.any(Function), false);
   });
 
   it("does not expose restore history while the app is locked", async () => {
@@ -175,7 +206,7 @@ describe("restore IPC", () => {
     expect(noteService.verifyEncryptionPassword).toHaveBeenNthCalledWith(1, "correct-password");
     expect(noteService.verifyEncryptionPassword).toHaveBeenNthCalledWith(2, "correct-password");
     expect(restoreService.inspectRestore).toHaveBeenCalledWith(archive, "correct-password");
-    expect(restoreService.applyRestore).toHaveBeenCalledWith(archive, restoreOptions, expect.any(Function));
+    expect(restoreService.applyRestore).toHaveBeenCalledWith(archive, restoreOptions, expect.any(Function), true);
   });
 
   it("forwards restore progress to the calling renderer", async () => {

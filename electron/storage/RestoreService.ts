@@ -22,6 +22,7 @@ import { BackupSource } from "../../src/types/BackupSource";
 import { readMainWindowState, replaceMainWindowState } from "../windows/mainWindowState";
 import { NoteService } from "./NoteService";
 import { RestoreStateStorage } from "./RestoreStateStorage";
+import { RestoreCheckpointService } from "./RestoreCheckpointService";
 import { SettingsService } from "./SettingsService";
 
 type ReadWindowState = (filePath: string) => AppWindowState;
@@ -40,14 +41,20 @@ export class RestoreService {
     private readonly mainWindowStateFilePath: string,
     private readonly getCurrentDate: () => Date = () => new Date(),
     private readonly readWindowState: ReadWindowState = readMainWindowState,
-    private readonly writeWindowState: WriteWindowState = replaceMainWindowState
+    private readonly writeWindowState: WriteWindowState = replaceMainWindowState,
+    private readonly restoreCheckpointService?: RestoreCheckpointService
   ) {
   }
 
   /**
    * Applies a validated archive and records its successful completion.
    */
-  public async applyRestore(archive: ValidatedBackupArchive, options: RestoreApplyOptions, onProgress?: RestoreProgressListener): Promise<RestoreState> {
+  public async applyRestore(
+    archive: ValidatedBackupArchive,
+    options: RestoreApplyOptions,
+    onProgress?: RestoreProgressListener,
+    createCheckpoint = true
+  ): Promise<RestoreState> {
     const currentNotes = await this.noteService.getNotesForBackup(options.password);
     const currentSettings = await this.settingsService.getSettings() ?? defaultAppSettings;
     const shouldRestoreSettings = options.settingsMode === RestoreSettingsMode.RESTORE_BACKUP
@@ -68,7 +75,12 @@ export class RestoreService {
     let didRestoreWindowState = false;
 
     try {
-      this.emitProgress(onProgress, RestoreProgressPhase.PREPARING, 5);
+      if (createCheckpoint && this.restoreCheckpointService) {
+        this.emitProgress(onProgress, RestoreProgressPhase.CREATING_CHECKPOINT, 5);
+        await this.restoreCheckpointService.createCheckpoint(options.password);
+      }
+
+      this.emitProgress(onProgress, RestoreProgressPhase.PREPARING, this.restoreCheckpointService && createCheckpoint ? 10 : 5);
       shouldRestorePreviousNotes = true;
       await this.noteService.replaceNotes(nextNotes, options.password, (current, total) => {
         this.emitProgress(onProgress, RestoreProgressPhase.PROCESSING_NOTES, this.getNotesProgress(current, total), current, total);
@@ -158,7 +170,12 @@ export class RestoreService {
     current?: number,
     total?: number
   ): void {
-    listener?.({ current, phase, progress, total });
+    listener?.({
+      ...(current === undefined ? {} : { current }),
+      phase,
+      progress,
+      ...(total === undefined ? {} : { total })
+    });
   }
 
   private getNotesProgress(current: number, total: number): number {

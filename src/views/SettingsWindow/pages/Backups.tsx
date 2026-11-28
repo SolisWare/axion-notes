@@ -27,6 +27,8 @@ import { RestorePlan } from "../../../types/RestorePlan";
 import { RestoreSettingsMode } from "../../../types/RestoreSettingsMode";
 import { RestoreState } from "../../../types/RestoreState";
 import { RestoreProgressEvent, RestoreProgressPhase } from "../../../types/RestoreProgressEvent";
+import { RestoreCheckpointState } from "../../../types/RestoreCheckpointState";
+import { RESTORE_CHECKPOINT_REFERENCE } from "../../../backup/restoreCheckpoint";
 import { Formatter } from "../../../utils/dt-formatter/Formatter";
 import { UserAgent } from "../../../utils/UserAgent";
 import { defaultBackupContentSelection } from "../../../settings/defaultBackupContentSelection";
@@ -42,6 +44,7 @@ function Backups(props: BackupsProps) {
   const isElectron = UserAgent.isElectron;
   const [backupState, setBackupState] = useState<BackupState | undefined>();
   const [restoreState, setRestoreState] = useState<RestoreState | undefined>();
+  const [restoreCheckpointState, setRestoreCheckpointState] = useState<RestoreCheckpointState | undefined>();
   const [isLoading, setIsLoading] = useState(true);
   const [isInitializing, setIsInitializing] = useState(false);
   const [hasInitializationError, setHasInitializationError] = useState(false);
@@ -61,9 +64,11 @@ function Backups(props: BackupsProps) {
   const [isRestoreDialogOpen, setRestoreDialogOpen] = useState(false);
   const [isRestorePasswordDialogOpen, setRestorePasswordDialogOpen] = useState(false);
   const [isRestoreConfirmationOpen, setRestoreConfirmationOpen] = useState(false);
+  const [isRestoreCheckpointConfirmationOpen, setRestoreCheckpointConfirmationOpen] = useState(false);
   const [restoreProgress, setRestoreProgress] = useState<RestoreProgressEvent>();
   const [restoreNotesMode, setRestoreNotesMode] = useState<RestoreNotesMode>(RestoreNotesMode.REPLACE_CURRENT);
   const [restoreSettingsMode, setRestoreSettingsMode] = useState<RestoreSettingsMode>(RestoreSettingsMode.KEEP_CURRENT);
+  const [shouldPreserveRestoredMainWindowState, setShouldPreserveRestoredMainWindowState] = useState(false);
   const [restoreErrorKey, setRestoreErrorKey] = useState<string>();
 
   useEffect(() => {
@@ -94,10 +99,22 @@ function Backups(props: BackupsProps) {
         console.error("Failed to load restore state:", err.message);
       });
 
+    if (isElectron) {
+      window.api.restore.getCheckpointState()
+        .then((state) => {
+          if (isCurrent) {
+            setRestoreCheckpointState(state);
+          }
+        })
+        .catch((err: Error) => {
+          console.error("Failed to load restore checkpoint:", err.message);
+        });
+    }
+
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [isElectron]);
 
   useEffect(() => {
     if (!isElectron) {
@@ -256,6 +273,7 @@ function Backups(props: BackupsProps) {
         setRestoreErrorKey(undefined);
         setRestorePassword(password);
         setRestorePlan(inspection.plan);
+        setShouldPreserveRestoredMainWindowState(inspection.plan.hasMainWindowState);
         setRestorePasswordDialogOpen(false);
         if (inspection.plan.requiresNotesModeSelection || inspection.plan.requiresSettingsModeSelection) {
           setRestoreDialogOpen(true);
@@ -282,6 +300,16 @@ function Backups(props: BackupsProps) {
     }
   };
 
+  const handleRestoreCheckpoint = (): void => {
+    setRestoreArchivePath(RESTORE_CHECKPOINT_REFERENCE);
+    setRestoreErrorKey(undefined);
+    setRestorePassword(undefined);
+    setRestoreNotesMode(RestoreNotesMode.REPLACE_CURRENT);
+    setRestoreSettingsMode(RestoreSettingsMode.RESTORE_BACKUP);
+    setShouldPreserveRestoredMainWindowState(true);
+    setRestoreCheckpointConfirmationOpen(true);
+  };
+
   const handleRestorePasswordSubmit = async (values: SecurityPasswordDialogValues): Promise<boolean> => {
     if (!restoreArchivePath) {
       setRestorePasswordDialogOpen(false);
@@ -299,6 +327,7 @@ function Backups(props: BackupsProps) {
     }
 
     setRestoreConfirmationOpen(false);
+    setRestoreCheckpointConfirmationOpen(false);
 
     try {
       const result = await window.api.restore.apply(restoreArchivePath, {
@@ -324,9 +353,12 @@ function Backups(props: BackupsProps) {
       }
 
       setRestoreErrorKey(undefined);
+      if (isElectron && restoreArchivePath !== RESTORE_CHECKPOINT_REFERENCE) {
+        setRestoreCheckpointState(await window.api.restore.getCheckpointState());
+      }
       window.api.appWindow.restart({
         preserveMainWindowState: restoreSettingsMode === RestoreSettingsMode.RESTORE_BACKUP
-          && restorePlan?.hasMainWindowState === true
+          && shouldPreserveRestoredMainWindowState
       });
     } catch (err) {
       console.error("Failed to restore backup:", (err as Error).message);
@@ -350,6 +382,13 @@ function Backups(props: BackupsProps) {
     : undefined;
   const lastRestoreTime = lastRestoredAt
     ? Formatter.getFormattedTimestamp(Formatter.toDate(lastRestoredAt), props.appSettings.timeFormat)
+    : undefined;
+  const restoreCheckpointCreatedAt = restoreCheckpointState?.createdAt;
+  const restoreCheckpointDate = restoreCheckpointCreatedAt
+    ? Formatter.getFormattedDate(Formatter.toDate(restoreCheckpointCreatedAt), props.appSettings.dateFormat)
+    : undefined;
+  const restoreCheckpointTime = restoreCheckpointCreatedAt
+    ? Formatter.getFormattedTimestamp(Formatter.toDate(restoreCheckpointCreatedAt), props.appSettings.timeFormat)
     : undefined;
   return (
     <div className={styles.backupsPage}>
@@ -422,12 +461,20 @@ function Backups(props: BackupsProps) {
                   time: lastRestoreTime
                 })}
               </p>
+              {isElectron && restoreCheckpointDate && restoreCheckpointTime && (
+                <p className={styles.settingsSectionDescription}>{t("restoreCheckpointAvailable", { date: restoreCheckpointDate, time: restoreCheckpointTime })}</p>
+              )}
             </div>
           </div>
           <div className={styles.backupCardActions}>
             <button className={styles.settingsButton} type="button" onClick={() => void handleChooseRestoreArchive()}>
               {t("restoreBackup")}
             </button>
+            {isElectron && restoreCheckpointState && (
+              <button className={styles.settingsButton} type="button" onClick={handleRestoreCheckpoint}>
+                {t("restoreCheckpoint")}
+              </button>
+            )}
           </div>
         </div>
         {isInitialized && (
@@ -468,6 +515,15 @@ function Backups(props: BackupsProps) {
         theme={props.theme}
         title={t("restoreBackup")}
         onCancel={() => setRestoreConfirmationOpen(false)}
+        onConfirm={() => void handleRestore()}
+      />
+      <ConfirmationDialog
+        confirmLabel={t("restoreCheckpoint")}
+        message={t("restoreCheckpointWarning")}
+        open={isRestoreCheckpointConfirmationOpen}
+        theme={props.theme}
+        title={t("restoreCheckpoint")}
+        onCancel={() => setRestoreCheckpointConfirmationOpen(false)}
         onConfirm={() => void handleRestore()}
       />
       {isElectron && (
@@ -526,6 +582,8 @@ function getRestoreProgressStatus(translate: ReturnType<typeof useTranslation>["
   switch (progress.phase) {
     case RestoreProgressPhase.READING_ARCHIVE:
       return translate("readingBackupArchive");
+    case RestoreProgressPhase.CREATING_CHECKPOINT:
+      return translate("creatingRestoreCheckpoint");
     case RestoreProgressPhase.PROCESSING_NOTES:
       return translate("restoringNotes", { current: progress.current ?? 0, total: progress.total ?? 0 });
     case RestoreProgressPhase.RESTORING_PREFERENCES:

@@ -14,6 +14,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Added a restart prompt after changing the application language so the new language can be applied immediately or on the next launch
 - Added local plaintext backup archives for notes, app preferences, and main-window layout, with export-copy and deletion controls
 - Added backup restore with archive validation, note replacement or merge choices, and optional preference restoration
+- Added automatic recovery checkpoints before desktop backup restores, with a one-click option to return to the prior notes, preferences, and window layout
 - Added an Appearance setting to disable drag-and-drop note sorting while preserving note layout
 - Added configurable automatic clearing of copied note text, with safe clipboard clearing when the desktop app quits
 - Added an option to clear Axion Notes text from the clipboard when the application locks while preserving newer clipboard content

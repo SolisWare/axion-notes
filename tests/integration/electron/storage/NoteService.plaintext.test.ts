@@ -58,6 +58,18 @@ describe("NoteService plaintext storage", () => {
     }]);
   });
 
+  it("waits for queued note writes before replacing the complete plaintext library", async () => {
+    const context = await createContext();
+    const service = createService(context);
+    const queuedNote = createNote("queued-note", "Queued", "Queued content", 1);
+    const restoredNote = createNote("restored-note", "Restored", "Restored content", 2);
+
+    service.setNote(queuedNote);
+    await service.replaceNotes([restoredNote]);
+
+    await expectPersistedNotes(context, [restoredNote]);
+  });
+
   it("returns an empty library for a missing directory and skips corrupt plaintext notes", async () => {
     const context = await createContext();
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
