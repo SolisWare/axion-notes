@@ -283,7 +283,7 @@ describe("restore IPC", () => {
     });
   });
 
-  it("uses the requesting window for archive selection and returns cancellation without a path", async () => {
+  it("uses the requesting window and exposes ZIP archives before all files in the restore picker", async () => {
     const parentWindow = { id: 1 };
     fromWebContents.mockReturnValue(parentWindow);
     registerRestoreIpc({
@@ -298,8 +298,33 @@ describe("restore IPC", () => {
     await expect(invoke(channels.restore.chooseArchive, { sender: {} })).resolves.toEqual({ status: RestoreChooseStatus.CANCELLED });
 
     expect(showOpenDialog).toHaveBeenCalledWith(parentWindow, expect.objectContaining({
-      filters: [{ extensions: ["zip"], name: "Axion Notes backup" }],
+      filters: [
+        { extensions: ["zip"], name: "Axion Notes backups (.zip)" },
+        { extensions: ["*"], name: "All files" }
+      ],
       properties: ["openFile"]
+    }));
+  });
+
+  it("uses an unparented picker when no requesting window exists and accepts a file chosen through All files", async () => {
+    registerRestoreIpc({
+      backupArchiveReader: { readArchive: vi.fn() },
+      lockStateService: { getIsLocked: vi.fn(() => false) },
+      noteService: { isEncryptionUnlocked: vi.fn(() => true) },
+      restoreStateStorage: { getState: vi.fn() },
+      restoreService: { applyRestore: vi.fn(), inspectRestore: vi.fn() }
+    } as never);
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ["/tmp/not-a-backup.txt"] });
+
+    await expect(invoke(channels.restore.chooseArchive)).resolves.toEqual({
+      filePath: "/tmp/not-a-backup.txt",
+      status: RestoreChooseStatus.SELECTED
+    });
+    expect(showOpenDialog).toHaveBeenCalledWith(expect.objectContaining({
+      filters: [
+        { extensions: ["zip"], name: "Axion Notes backups (.zip)" },
+        { extensions: ["*"], name: "All files" }
+      ]
     }));
   });
 

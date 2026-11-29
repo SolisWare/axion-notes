@@ -42,7 +42,10 @@ export function registerRestoreIpc(options: RestoreIpcOptions): void {
 
   protectedHandle<RestoreChooseResult, []>(channels.restore.chooseArchive, { ...options, fallback: { status: RestoreChooseStatus.FAILED } }, async (event) => {
     const dialogOptions: OpenDialogOptions = {
-      filters: [{ extensions: ["zip"], name: "Axion Notes backup" }],
+      filters: [
+        { extensions: ["zip"], name: "Axion Notes backups (.zip)" },
+        { extensions: ["*"], name: "All files" }
+      ],
       properties: ["openFile"],
       title: "Restore backup"
     };

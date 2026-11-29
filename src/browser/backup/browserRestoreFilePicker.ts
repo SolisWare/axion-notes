@@ -7,7 +7,7 @@
 export function chooseBrowserRestoreArchive(): Promise<Uint8Array | undefined> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
-    input.accept = ".zip,application/zip";
+    input.accept = ".zip";
     input.type = "file";
     input.addEventListener("change", async () => {
       const file = input.files?.[0];

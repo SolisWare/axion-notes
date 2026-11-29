@@ -22,7 +22,7 @@ describe("chooseBrowserRestoreArchive", () => {
     input.dispatchEvent(new Event("change"));
 
     await expect(selectedArchive).resolves.toEqual(archive);
-    expect(input.accept).toBe(".zip,application/zip");
+    expect(input.accept).toBe(".zip");
     expect(input.type).toBe("file");
     expect(input.click).toHaveBeenCalledOnce();
   });
