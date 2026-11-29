@@ -36,6 +36,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Fixed dashed-list formatting controls so they reflect the selected note content
 - Fixed partial grid rows so notes remain left-aligned instead of centering unexpectedly
 - Fixed reordering pinned notes so it preserves the active non-custom note sort order
+- Fixed new notes being inserted ahead of pinned notes
 - Prevented accidental note dragging while selecting editable note text
 - Fixed Delete All in the web app so orphaned note records are removed even when the saved note index is incomplete or corrupt
 - Fixed rapid plaintext note edits, reordering, and deletion so their disk writes cannot complete out of order
