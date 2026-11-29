@@ -27,6 +27,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Consolidated shared application type declarations under `src/types`
 - Refreshed the dedicated note-window formatting toolbar with a pinned full-width editor layout
 - Grouped Security settings into Application lock, Note encryption, Automatic locking, and Privacy sections
+- Updated the macOS mounted installer volume icon
 
 ### Fixed
 - Fixed noon timestamps being displayed as AM instead of PM
@@ -37,6 +38,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Fixed partial grid rows so notes remain left-aligned instead of centering unexpectedly
 - Fixed reordering pinned notes so it preserves the active non-custom note sort order
 - Fixed new notes being inserted ahead of pinned notes
+- Fixed corrupted small macOS app-icon renditions in Finder copy and replacement dialogs
 - Prevented accidental note dragging while selecting editable note text
 - Fixed Delete All in the web app so orphaned note records are removed even when the saved note index is incomplete or corrupt
 - Fixed rapid plaintext note edits, reordering, and deletion so their disk writes cannot complete out of order
