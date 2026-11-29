@@ -221,6 +221,24 @@ describe("MainWindow desktop integration", () => {
     await waitFor(() => expect(lastHomeProps().notes.map((note) => note.id)).toEqual(["first"]));
   });
 
+  it("preserves the selected sort order when rearranging pinned notes", async () => {
+    const firstPinnedNote = { ...firstNote, isPinned: true, pinnedOn: new Date("2026-01-03T00:00:00.000Z") };
+    const secondPinnedNote = { ...secondNote, isPinned: true, pinnedOn: new Date("2026-01-04T00:00:00.000Z") };
+    const onAppSettingsChange = vi.fn();
+    desktopApi.storage.getNotesWithAccessState.mockResolvedValue({
+      status: NoteAccessStatus.AVAILABLE,
+      notes: [firstPinnedNote, secondPinnedNote]
+    });
+
+    renderMainWindow({ onAppSettingsChange });
+    await waitFor(() => expect(lastHomeProps().notes.map((note) => note.id)).toEqual([firstPinnedNote.id, secondPinnedNote.id]));
+
+    act(() => lastHomeProps().handleNoteReorder(secondPinnedNote.id, firstPinnedNote.id));
+
+    await waitFor(() => expect(desktopApi.storage.setNoteOrder).toHaveBeenLastCalledWith([secondPinnedNote.id, firstPinnedNote.id]));
+    expect(onAppSettingsChange).not.toHaveBeenCalled();
+  });
+
   it("keeps native selection state synchronized and duplicates selected notes", async () => {
     renderMainWindow();
     await waitFor(() => expect(lastHomeProps().notes).toHaveLength(2));

@@ -623,7 +623,7 @@ function MainWindow(props: MainWindowProps) {
     handleOpenNoteWindow(noteId);
   }
 
-  function applyCustomNoteOrder(reorderNotes: (notes: NoteType[]) => NoteType[]) {
+  function applyNoteOrder(reorderNotes: (notes: NoteType[]) => NoteType[], shouldUseCustomOrder = true) {
     setNotes((prevNotes) => {
       const reorderedNotes = reorderNotes(prevNotes);
 
@@ -631,10 +631,10 @@ function MainWindow(props: MainWindowProps) {
         return prevNotes;
       }
 
-      currentNotesSortOrder.current = NoteSortOrder.CUSTOM;
       window.api.storage.setNoteOrder(reorderedNotes.map((note) => note.id));
 
-      if (appSettings.notesSortOrder !== NoteSortOrder.CUSTOM) {
+      if (shouldUseCustomOrder && appSettings.notesSortOrder !== NoteSortOrder.CUSTOM) {
+        currentNotesSortOrder.current = NoteSortOrder.CUSTOM;
         props.onAppSettingsChange({
           ...appSettings,
           notesSortOrder: NoteSortOrder.CUSTOM
@@ -691,7 +691,9 @@ function MainWindow(props: MainWindowProps) {
       return;
     }
 
-    applyCustomNoteOrder((prevNotes) => {
+    const activeNote = notes.find((note) => note.id === activeNoteId);
+
+    applyNoteOrder((prevNotes) => {
       const activeNoteIndex = prevNotes.findIndex((note) => note.id === activeNoteId);
       const overNoteIndex = prevNotes.findIndex((note) => note.id === overNoteId);
 
@@ -722,11 +724,11 @@ function MainWindow(props: MainWindowProps) {
       reorderedNotes.splice(lastPinnedNoteIndex + 1, 0, activeNote);
 
       return reorderedNotes;
-    });
+    }, activeNote ? !isPinnedNote(activeNote) : true);
   }
 
   function handleMoveNoteToTop(noteId: string) {
-    applyCustomNoteOrder((prevNotes) => {
+    applyNoteOrder((prevNotes) => {
       const noteIndex = prevNotes.findIndex((note) => note.id === noteId);
 
       if (noteIndex <= 0) {
@@ -744,7 +746,7 @@ function MainWindow(props: MainWindowProps) {
   }
 
   function handleMoveNoteToBottom(noteId: string) {
-    applyCustomNoteOrder((prevNotes) => {
+    applyNoteOrder((prevNotes) => {
       const noteIndex = prevNotes.findIndex((note) => note.id === noteId);
 
       if (noteIndex < 0 || noteIndex === prevNotes.length - 1) {
