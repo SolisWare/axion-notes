@@ -113,7 +113,12 @@ function MainWindow(props: MainWindowProps) {
       lastModifiedOn: new Date()
     };
 
-    setNotes((prevNotes) => [newNote, ...prevNotes]);
+    setNotes((prevNotes) => {
+      const pinnedNotes = prevNotes.filter(isPinnedNote);
+      const unpinnedNotes = prevNotes.filter((note) => !isPinnedNote(note));
+
+      return [...pinnedNotes, newNote, ...unpinnedNotes];
+    });
   }, [appSettings.defaultNoteColor, appSettings.showTitles]);
 
   const handleNoteLayoutChange = useCallback((noteLayout: NoteLayoutPreference) => {

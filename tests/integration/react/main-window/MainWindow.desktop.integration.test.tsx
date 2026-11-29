@@ -239,6 +239,24 @@ describe("MainWindow desktop integration", () => {
     expect(onAppSettingsChange).not.toHaveBeenCalled();
   });
 
+  it("inserts a new note after pinned notes", async () => {
+    const pinnedNote = { ...firstNote, isPinned: true, pinnedOn: new Date("2026-01-03T00:00:00.000Z") };
+    desktopApi.storage.getNotesWithAccessState.mockResolvedValue({
+      status: NoteAccessStatus.AVAILABLE,
+      notes: [pinnedNote, secondNote]
+    });
+
+    renderMainWindow();
+    await waitFor(() => expect(lastHomeProps().notes.map((note) => note.id)).toEqual([pinnedNote.id, secondNote.id]));
+
+    act(() => menuNewNote?.());
+
+    await waitFor(() => expect(lastHomeProps().notes).toHaveLength(3));
+    expect(lastHomeProps().notes[0].id).toBe(pinnedNote.id);
+    expect(lastHomeProps().notes[1].isPinned).not.toBe(true);
+    expect(lastHomeProps().notes[2].id).toBe(secondNote.id);
+  });
+
   it("keeps native selection state synchronized and duplicates selected notes", async () => {
     renderMainWindow();
     await waitFor(() => expect(lastHomeProps().notes).toHaveLength(2));
