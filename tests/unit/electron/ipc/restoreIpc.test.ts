@@ -257,8 +257,30 @@ describe("restore IPC", () => {
       restoreService
     } as never);
 
-    await expect(invoke(channels.restore.inspect, "/tmp/invalid.zip")).resolves.toEqual({ status: RestoreInspectStatus.INVALID_ARCHIVE });
+    await expect(invoke(channels.restore.inspect, "/tmp/invalid.zip")).resolves.toEqual({ status: RestoreInspectStatus.DAMAGED_ARCHIVE });
     await expect(invoke(channels.restore.inspect, "/tmp/unreadable.zip")).resolves.toEqual({ status: RestoreInspectStatus.FAILED });
+  });
+
+  it("identifies non-Axion archives and unsupported archive versions", async () => {
+    const backupArchiveReader = {
+      readArchive: vi.fn()
+        .mockRejectedValueOnce(new BackupArchiveReadError(BackupArchiveReadFailure.NOT_AXION_NOTES_BACKUP, "Not an Axion Notes backup"))
+        .mockRejectedValueOnce(new BackupArchiveReadError(BackupArchiveReadFailure.UNSUPPORTED_VERSION, "Unsupported version", 2))
+    };
+    registerRestoreIpc({
+      backupArchiveReader,
+      lockStateService: { getIsLocked: vi.fn(() => false) },
+      noteService: { isEncryptionUnlocked: vi.fn(() => true) },
+      restoreService: { applyRestore: vi.fn(), inspectRestore: vi.fn() }
+    } as never);
+
+    await expect(invoke(channels.restore.inspect, "/tmp/not-axion.zip")).resolves.toEqual({
+      status: RestoreInspectStatus.NOT_AXION_NOTES_BACKUP
+    });
+    await expect(invoke(channels.restore.inspect, "/tmp/future.zip")).resolves.toEqual({
+      status: RestoreInspectStatus.UNSUPPORTED_VERSION,
+      version: 2
+    });
   });
 
   it("uses the requesting window for archive selection and returns cancellation without a path", async () => {
@@ -296,7 +318,7 @@ describe("restore IPC", () => {
     } as never);
     const options = { notesMode: RestoreNotesMode.REPLACE_CURRENT, settingsMode: RestoreSettingsMode.KEEP_CURRENT };
 
-    await expect(invoke(channels.restore.apply, "/tmp/invalid.zip", options)).resolves.toEqual({ status: RestoreApplyStatus.INVALID_ARCHIVE });
+    await expect(invoke(channels.restore.apply, "/tmp/invalid.zip", options)).resolves.toEqual({ status: RestoreApplyStatus.DAMAGED_ARCHIVE });
     await expect(invoke(channels.restore.apply, "/tmp/unreadable.zip", options)).resolves.toEqual({ status: RestoreApplyStatus.FAILED });
 
     expect(warn).toHaveBeenCalledWith("Failed to restore backup:", expect.any(Error));

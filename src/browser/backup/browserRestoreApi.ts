@@ -7,7 +7,7 @@
 import { createRestorePlan } from "../../backup/restorePlan";
 import { prepareRestoredNotes } from "../../backup/restoreNotes";
 import { prepareRestoredSettings } from "../../backup/restoreSettings";
-import { ValidatedBackupArchive } from "../../backup/restoreArchive";
+import { BackupArchiveValidationError, BackupArchiveValidationFailure, ValidatedBackupArchive } from "../../backup/restoreArchive";
 import { defaultAppSettings } from "../../settings/defaultSettings";
 import { AppSettings } from "../../settings/AppSettings";
 import { NoteType } from "../../types/NoteType";
@@ -68,7 +68,7 @@ export function createBrowserRestoreApi(options: BrowserRestoreApiOptions = {}) 
         archive = getSelectedArchive(archiveReference, selectedArchiveBytes, readArchive);
       } catch (err) {
         console.warn("Failed to read browser backup archive:", err);
-        return { status: RestoreApplyStatus.INVALID_ARCHIVE };
+        return getApplyArchiveFailureResult(err);
       }
 
       try {
@@ -153,10 +153,42 @@ export function createBrowserRestoreApi(options: BrowserRestoreApiOptions = {}) 
         };
       } catch (err) {
         console.warn("Failed to inspect browser backup archive:", err);
-        return { status: RestoreInspectStatus.INVALID_ARCHIVE };
+        return getInspectArchiveFailureResult(err);
       }
     }
   };
+}
+
+function getApplyArchiveFailureResult(error: unknown): RestoreApplyResult {
+  if (!(error instanceof BackupArchiveValidationError)) {
+    return { status: RestoreApplyStatus.DAMAGED_ARCHIVE };
+  }
+
+  switch (error.failure) {
+    case BackupArchiveValidationFailure.NOT_AXION_NOTES_BACKUP:
+      return { status: RestoreApplyStatus.NOT_AXION_NOTES_BACKUP };
+    case BackupArchiveValidationFailure.UNSUPPORTED_VERSION:
+      return { status: RestoreApplyStatus.UNSUPPORTED_VERSION, version: error.version };
+    case BackupArchiveValidationFailure.DAMAGED_ARCHIVE:
+    default:
+      return { status: RestoreApplyStatus.DAMAGED_ARCHIVE };
+  }
+}
+
+function getInspectArchiveFailureResult(error: unknown): RestoreInspectResult {
+  if (!(error instanceof BackupArchiveValidationError)) {
+    return { status: RestoreInspectStatus.DAMAGED_ARCHIVE };
+  }
+
+  switch (error.failure) {
+    case BackupArchiveValidationFailure.NOT_AXION_NOTES_BACKUP:
+      return { status: RestoreInspectStatus.NOT_AXION_NOTES_BACKUP };
+    case BackupArchiveValidationFailure.UNSUPPORTED_VERSION:
+      return { status: RestoreInspectStatus.UNSUPPORTED_VERSION, version: error.version };
+    case BackupArchiveValidationFailure.DAMAGED_ARCHIVE:
+    default:
+      return { status: RestoreInspectStatus.DAMAGED_ARCHIVE };
+  }
 }
 
 function restorePreviousBrowserState(options: {

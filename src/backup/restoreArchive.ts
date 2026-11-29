@@ -22,8 +22,10 @@ import { NoteColorKey } from "../theme/NoteColors";
 import { BackupContentSelection } from "../types/BackupContentSelection";
 import { NoteType } from "../types/NoteType";
 import { BackupSource } from "../types/BackupSource";
-import { BACKUP_MANIFEST_VERSION, BackupManifest, getBackupPreferences } from "./backupArchive";
+import { BACKUP_MANIFEST_VERSION, BackupManifest, BackupPreferences, excludedBackupPreferenceKeys, getBackupPreferences } from "./backupArchive";
 import { isValidTimestamp } from "./backupValidation";
+
+export type { BackupPreferences } from "./backupArchive";
 
 const manifestFileName = "manifest.json";
 const notesFileName = "notes.json";
@@ -32,16 +34,12 @@ const appPreferencesFileName = "app-preferences.json";
 const mainWindowStateFileName = "main-window-state.json";
 const requiredFileNames = [manifestFileName, notesFileName, noteOrderFileName] as const;
 const allowedFileNames = new Set<string>([...requiredFileNames, appPreferencesFileName, mainWindowStateFileName]);
-const legacyBackupPreferenceKeys = ["noteContentFontSize", "noteTitleFont", "noteTitleFontSize", "showNoteTitles"] as const;
-const optionalBackupPreferenceKeys = ["clipboardClearDelay", "clearCopiedTextOnLockEnabled"] as const;
 const noteIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
 export type BackupArchiveFile = {
   fileName: string;
   content: string;
 };
-
-export type BackupPreferences = ReturnType<typeof getBackupPreferences>;
 
 export type ValidatedBackupArchive = {
   appSettings?: BackupPreferences;
@@ -52,6 +50,24 @@ export type ValidatedBackupArchive = {
   notes: NoteType[];
   source: BackupSource;
 };
+
+export enum BackupArchiveValidationFailure {
+  DAMAGED_ARCHIVE = "damagedArchive",
+  NOT_AXION_NOTES_BACKUP = "notAxionNotesBackup",
+  UNSUPPORTED_VERSION = "unsupportedVersion"
+}
+
+export class BackupArchiveValidationError extends Error {
+
+  public constructor(
+    public readonly failure: BackupArchiveValidationFailure,
+    message: string,
+    public readonly version?: number
+  ) {
+    super(message);
+  }
+
+}
 
 /**
  * Parses extracted backup archive files into a safe, typed restore payload.
@@ -80,15 +96,15 @@ function getArchiveContents(files: readonly BackupArchiveFile[]): Map<string, st
 
   for (const file of files) {
     if (!allowedFileNames.has(file.fileName)) {
-      throw new Error(`Backup archive contains an unsupported file: ${file.fileName}`);
+      throw damagedArchive(`Backup archive contains an unsupported file: ${file.fileName}`);
     }
 
     if (contents.has(file.fileName)) {
-      throw new Error(`Backup archive contains a duplicate file: ${file.fileName}`);
+      throw damagedArchive(`Backup archive contains a duplicate file: ${file.fileName}`);
     }
 
     if (typeof file.content !== "string") {
-      throw new Error(`Backup archive file is not text: ${file.fileName}`);
+      throw damagedArchive(`Backup archive file is not text: ${file.fileName}`);
     }
 
     contents.set(file.fileName, file.content);
@@ -96,7 +112,7 @@ function getArchiveContents(files: readonly BackupArchiveFile[]): Map<string, st
 
   for (const fileName of requiredFileNames) {
     if (!contents.has(fileName)) {
-      throw new Error(`Backup archive is missing required file: ${fileName}`);
+      throw notAxionNotesBackup(`Backup archive is missing required file: ${fileName}`);
     }
   }
 
@@ -107,13 +123,20 @@ function parseManifest(content: string | undefined): BackupManifest {
   const manifest = parseJson(content, manifestFileName);
 
   if (!isRecord(manifest)
-    || manifest.version !== BACKUP_MANIFEST_VERSION
+    || !["version", "createdAt", "contentSelection"].every((key) => Object.hasOwn(manifest, key))) {
+    throw notAxionNotesBackup("Backup archive manifest does not identify an Axion Notes backup.");
+  }
+
+  if (typeof manifest.version === "number" && manifest.version !== BACKUP_MANIFEST_VERSION) {
+    throw unsupportedVersion(manifest.version);
+  }
+
+  if (manifest.version !== BACKUP_MANIFEST_VERSION
     || !isValidTimestamp(manifest.createdAt)
     || !isBackupContentSelection(manifest.contentSelection)
     || (manifest.source !== undefined && !isEnumValue(BackupSource, manifest.source))
-    || !hasOnlyAllowedKeys(manifest, ["version", "createdAt", "contentSelection", "source"])
-    || !["version", "createdAt", "contentSelection"].every((key) => Object.hasOwn(manifest, key))) {
-    throw new Error("Backup archive manifest has an unsupported format.");
+    || !hasOnlyAllowedKeys(manifest, ["version", "createdAt", "contentSelection", "source"])) {
+    throw damagedArchive("Backup archive manifest has an unsupported format.");
   }
 
   return manifest as BackupManifest;
@@ -123,7 +146,7 @@ function parseNotes(content: string | undefined): NoteType[] {
   const serializedNotes = parseJson(content, notesFileName);
 
   if (!Array.isArray(serializedNotes)) {
-    throw new Error("Backup archive notes have an unsupported format.");
+    throw damagedArchive("Backup archive notes have an unsupported format.");
   }
 
   const noteIds = new Set<string>();
@@ -131,7 +154,7 @@ function parseNotes(content: string | undefined): NoteType[] {
     const note = parseNote(serializedNote);
 
     if (noteIds.has(note.id)) {
-      throw new Error(`Backup archive contains duplicate note ID: ${note.id}`);
+      throw damagedArchive(`Backup archive contains duplicate note ID: ${note.id}`);
     }
 
     noteIds.add(note.id);
@@ -143,7 +166,7 @@ function parseNoteOrder(content: string | undefined, notes: readonly NoteType[])
   const noteOrder = parseJson(content, noteOrderFileName);
 
   if (!Array.isArray(noteOrder) || noteOrder.some((noteId) => !isNoteId(noteId))) {
-    throw new Error("Backup archive note order has an unsupported format.");
+    throw damagedArchive("Backup archive note order has an unsupported format.");
   }
 
   const noteIds = new Set(notes.map((note) => note.id));
@@ -152,7 +175,7 @@ function parseNoteOrder(content: string | undefined, notes: readonly NoteType[])
   if (orderedIds.size !== noteOrder.length
     || orderedIds.size !== noteIds.size
     || noteOrder.some((noteId) => !noteIds.has(noteId))) {
-    throw new Error("Backup archive note order does not match its notes.");
+    throw damagedArchive("Backup archive note order does not match its notes.");
   }
 
   return noteOrder;
@@ -162,7 +185,7 @@ function parseOptionalPreferences(contents: ReadonlyMap<string, string>, selecti
   const content = contents.get(appPreferencesFileName);
 
   if (selection.appSettings !== contents.has(appPreferencesFileName)) {
-    throw new Error("Backup archive preferences do not match its manifest.");
+    throw damagedArchive("Backup archive preferences do not match its manifest.");
   }
 
   if (content === undefined) {
@@ -172,7 +195,7 @@ function parseOptionalPreferences(contents: ReadonlyMap<string, string>, selecti
   const preferences = parseJson(content, appPreferencesFileName);
 
   if (!isBackupPreferences(preferences)) {
-    throw new Error("Backup archive preferences have an unsupported format.");
+    throw damagedArchive("Backup archive preferences have an unsupported format.");
   }
 
   return getBackupPreferences({ ...defaultAppSettings, ...preferences } as AppSettings);
@@ -182,7 +205,7 @@ function parseOptionalMainWindowState(contents: ReadonlyMap<string, string>, sel
   const content = contents.get(mainWindowStateFileName);
 
   if (selection.mainWindowState !== contents.has(mainWindowStateFileName)) {
-    throw new Error("Backup archive main-window state does not match its manifest.");
+    throw damagedArchive("Backup archive main-window state does not match its manifest.");
   }
 
   if (content === undefined) {
@@ -192,7 +215,7 @@ function parseOptionalMainWindowState(contents: ReadonlyMap<string, string>, sel
   const state = parseJson(content, mainWindowStateFileName);
 
   if (!isAppWindowState(state)) {
-    throw new Error("Backup archive main-window state has an unsupported format.");
+    throw damagedArchive("Backup archive main-window state has an unsupported format.");
   }
 
   return state;
@@ -213,7 +236,7 @@ function parseNote(value: unknown): NoteType {
     || (value.isFolded !== undefined && typeof value.isFolded !== "boolean")
     || (value.richContent !== undefined && !isRecord(value.richContent))
     || !hasOnlyAllowedKeys(value, ["id", "bgcolor", "title", "isPinned", "pinnedOn", "pinnedFromNoteIds", "isTitleHidden", "isFolded", "content", "richContent", "createdOn", "lastModifiedOn"])) {
-    throw new Error("Backup archive contains a note with an unsupported format.");
+    throw damagedArchive("Backup archive contains a note with an unsupported format.");
   }
 
   return {
@@ -226,41 +249,31 @@ function parseNote(value: unknown): NoteType {
 
 function isBackupPreferences(value: unknown): value is Partial<BackupPreferences> {
   if (!isRecord(value)
-    || !hasOnlyAllowedKeys(value, [...getBackupPreferenceKeys(), ...legacyBackupPreferenceKeys])
-    || getRequiredBackupPreferenceKeys().some((key) => !Object.hasOwn(value, key))) {
+    || Object.keys(value).some((key) => excludedBackupPreferenceKeys.includes(key as typeof excludedBackupPreferenceKeys[number]))) {
     return false;
   }
 
-  return typeof value.showWelcomeScreenOnLaunch === "boolean"
-    && typeof value.keepNotesMainWindowOnTop === "boolean"
-    && isEnumValue(NoteSortOrder, value.notesSortOrder)
-    && isEnumValue(AppThemePreference, value.theme)
-    && (isEnumValue(NoteColorKey, value.defaultNoteColor) || value.defaultNoteColor === NoteColorPreference.AUTO)
-    && typeof value.language === "string"
-    && isSupportedLanguageCode(value.language)
-    && isEnumValue(DateFormat, value.dateFormat)
-    && isEnumValue(TimeFormat, value.timeFormat)
-    && typeof value.richTextEditorEnabled === "boolean"
-    && isEnumValue(NoteFontPreference, value.noteFont)
-    && isEnumValue(NoteFontPreference, value.titleFont)
-    && NOTE_CONTENT_FONT_SIZE_OPTIONS.includes(value.contentFontSize as never)
-    && NOTE_TITLE_FONT_SIZE_OPTIONS.includes(value.titleFontSize as never)
-    && isEnumValue(NoteSizePreference, value.noteSize)
-    && typeof value.dragAndDropSortingEnabled === "boolean"
+  return (value.showWelcomeScreenOnLaunch === undefined || typeof value.showWelcomeScreenOnLaunch === "boolean")
+    && (value.keepNotesMainWindowOnTop === undefined || typeof value.keepNotesMainWindowOnTop === "boolean")
+    && (value.notesSortOrder === undefined || isEnumValue(NoteSortOrder, value.notesSortOrder))
+    && (value.theme === undefined || isEnumValue(AppThemePreference, value.theme))
+    && (value.defaultNoteColor === undefined || isEnumValue(NoteColorKey, value.defaultNoteColor) || value.defaultNoteColor === NoteColorPreference.AUTO)
+    && (value.language === undefined || typeof value.language === "string" && isSupportedLanguageCode(value.language))
+    && (value.dateFormat === undefined || isEnumValue(DateFormat, value.dateFormat))
+    && (value.timeFormat === undefined || isEnumValue(TimeFormat, value.timeFormat))
+    && (value.richTextEditorEnabled === undefined || typeof value.richTextEditorEnabled === "boolean")
+    && (value.noteFont === undefined || isEnumValue(NoteFontPreference, value.noteFont))
+    && (value.titleFont === undefined || isEnumValue(NoteFontPreference, value.titleFont))
+    && (value.contentFontSize === undefined || NOTE_CONTENT_FONT_SIZE_OPTIONS.includes(value.contentFontSize as never))
+    && (value.titleFontSize === undefined || NOTE_TITLE_FONT_SIZE_OPTIONS.includes(value.titleFontSize as never))
+    && (value.noteSize === undefined || isEnumValue(NoteSizePreference, value.noteSize))
+    && (value.dragAndDropSortingEnabled === undefined || typeof value.dragAndDropSortingEnabled === "boolean")
     && (value.clipboardClearDelay === undefined || isEnumValue(ClipboardClearDelay, value.clipboardClearDelay))
     && (value.clearCopiedTextOnLockEnabled === undefined || typeof value.clearCopiedTextOnLockEnabled === "boolean")
-    && typeof value.showTitles === "boolean"
-    && typeof value.showNoteFooters === "boolean"
-    && isEnumValue(NoteLayoutPreference, value.noteLayout)
-    && typeof value.showFloatingFormatToolbar === "boolean";
-}
-
-function getBackupPreferenceKeys(): string[] {
-  return Object.keys(getBackupPreferences(defaultAppSettings));
-}
-
-function getRequiredBackupPreferenceKeys(): string[] {
-  return getBackupPreferenceKeys().filter((key) => !optionalBackupPreferenceKeys.includes(key as typeof optionalBackupPreferenceKeys[number]));
+    && (value.showTitles === undefined || typeof value.showTitles === "boolean")
+    && (value.showNoteFooters === undefined || typeof value.showNoteFooters === "boolean")
+    && (value.noteLayout === undefined || isEnumValue(NoteLayoutPreference, value.noteLayout))
+    && (value.showFloatingFormatToolbar === undefined || typeof value.showFloatingFormatToolbar === "boolean");
 }
 
 function isAppWindowState(value: unknown): value is AppWindowState {
@@ -303,8 +316,24 @@ function parseJson(content: string | undefined, fileName: string): unknown {
   try {
     return JSON.parse(content);
   } catch {
-    throw new Error(`Backup archive file is not valid JSON: ${fileName}`);
+      throw damagedArchive(`Backup archive file is not valid JSON: ${fileName}`);
   }
+}
+
+function damagedArchive(message: string): BackupArchiveValidationError {
+  return new BackupArchiveValidationError(BackupArchiveValidationFailure.DAMAGED_ARCHIVE, message);
+}
+
+function notAxionNotesBackup(message: string): BackupArchiveValidationError {
+  return new BackupArchiveValidationError(BackupArchiveValidationFailure.NOT_AXION_NOTES_BACKUP, message);
+}
+
+function unsupportedVersion(version: number): BackupArchiveValidationError {
+  return new BackupArchiveValidationError(
+    BackupArchiveValidationFailure.UNSUPPORTED_VERSION,
+    `Backup archive version ${version} is not supported.`,
+    version
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

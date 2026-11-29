@@ -50,12 +50,16 @@ const translations: Record<string, string> = {
   restoringWindowLayout: "Restoring the main window layout...",
   finalizingRestore: "Finalizing the restore...",
   restoreBackupCreatedAt: "Created {{date}} at {{time}}",
+  restoreBackupDamagedArchive: "This backup is damaged or incomplete and cannot be restored.",
   restoreBackupFailed: "Couldn't access the backup or write the restored data. Try again.",
   restoreBackupInvalidArchive: "The selected file is not a valid Axion Notes backup.",
+  restoreBackupNotAxionNotesBackup: "The selected file is not an Axion Notes backup archive.",
   restoreBackupNotes: "Notes",
   restoreBackupNotesHelp: "Choose whether the backup replaces or adds to your current notes.",
   restoreBackupNoPreferences: "This backup does not include app preferences.",
   restoreBackupPasswordInstructions: "Enter your encryption password to restore this backup.",
+  restoreBackupReadFailed: "Axion Notes couldn't read the selected backup file. Check that it is still available and try again.",
+  restoreBackupUnsupportedVersion: "This backup uses archive version {{version}}, which this version of Axion Notes cannot restore. Update Axion Notes and try again.",
   restoreBackupPreferences: "Restore backup preferences",
   restoreBackupPreferencesHelp: "Choose whether to keep or replace the current app preferences.",
   restoreBackupPreferencesTitle: "Preferences",
@@ -295,7 +299,7 @@ describe("Backups settings integration", () => {
     expect(await screen.findByText("This backup contains 2 notes.")).toBeInTheDocument();
   });
 
-  it("shows an invalid-archive error without opening the restore review", async () => {
+  it("shows a damaged-archive error without opening the restore review", async () => {
     const user = userEvent.setup();
     const desktopApi = installDesktopApiMock({
       restore: {
@@ -303,7 +307,7 @@ describe("Backups settings integration", () => {
           filePath: "/tmp/not-a-backup.zip",
           status: RestoreChooseStatus.SELECTED
         }),
-        inspect: vi.fn().mockResolvedValue({ status: RestoreInspectStatus.INVALID_ARCHIVE })
+        inspect: vi.fn().mockResolvedValue({ status: RestoreInspectStatus.DAMAGED_ARCHIVE })
       }
     });
     UserAgent.isElectron = true;
@@ -313,7 +317,7 @@ describe("Backups settings integration", () => {
     await openBackups(user);
     await user.click(screen.getByRole("button", { name: "Restore backup…" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The selected file is not a valid Axion Notes backup.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This backup is damaged or incomplete and cannot be restored.");
     expect(screen.queryByText("This backup contains 2 notes.")).not.toBeInTheDocument();
     expect(desktopApi.restore.apply).not.toHaveBeenCalled();
   });

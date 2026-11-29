@@ -57,7 +57,11 @@ const translations: Record<string, string> = {
   restoreCheckpointAvailable: "Recovery checkpoint created at {{date}} at {{time}}",
   restoreCheckpointWarning: "This replaces your current notes, preferences, and window layout with the saved recovery checkpoint. Axion Notes will restart when the restore is complete.",
   restoreBackupFailed: "Couldn't access the backup or write the restored data. Try again.",
+  restoreBackupDamagedArchive: "This backup is damaged or incomplete and cannot be restored.",
   restoreBackupInvalidArchive: "The selected file is not a valid Axion Notes backup.",
+  restoreBackupNotAxionNotesBackup: "The selected file is not an Axion Notes backup archive.",
+  restoreBackupReadFailed: "Axion Notes couldn't read the selected backup file. Check that it is still available and try again.",
+  restoreBackupUnsupportedVersion: "This backup uses archive version {{version}}, which this version of Axion Notes cannot restore. Update Axion Notes and try again.",
   restoreBackupPasswordInstructions: "Enter your encryption password to restore this backup.",
   currentPassword: "Current password",
   cancel: "Cancel",
@@ -208,7 +212,7 @@ describe("Backups", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save backup options. Try again.");
   });
 
-  it("explains when the selected file is not a valid backup", async () => {
+  it("explains when the selected backup is damaged", async () => {
     const user = userEvent.setup();
     installDesktopApiMock({
       restore: {
@@ -221,7 +225,23 @@ describe("Backups", () => {
 
     await user.click(await screen.findByRole("button", { name: "Restore backup…" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The selected file is not a valid Axion Notes backup.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This backup is damaged or incomplete and cannot be restored.");
+  });
+
+  it("identifies an unsupported selected backup version", async () => {
+    const user = userEvent.setup();
+    installDesktopApiMock({
+      restore: {
+        chooseArchive: vi.fn().mockResolvedValue({ filePath: "/tmp/future-backup.zip", status: "selected" }),
+        inspect: vi.fn().mockResolvedValue({ status: "unsupportedVersion", version: 2 })
+      }
+    });
+
+    render(<Backups appSettings={defaultAppSettings} theme={SystemTheme.LIGHT} />);
+
+    await user.click(await screen.findByRole("button", { name: "Restore backup…" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This backup uses archive version 2, which this version of Axion Notes cannot restore. Update Axion Notes and try again.");
   });
 
   it("requests the encryption password only when restore inspection requires one", async () => {

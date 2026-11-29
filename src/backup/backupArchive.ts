@@ -12,6 +12,17 @@ import { BackupSource } from "../types/BackupSource";
 
 export const BACKUP_ARCHIVE_FILE_NAME = "axion-notes-backup.zip";
 export const BACKUP_MANIFEST_VERSION = 1;
+export const excludedBackupPreferenceKeys = [
+  "bruteForceProtectionEnabled",
+  "lockScreenContentProtectionEnabled",
+  "lockScreenEnabled",
+  "lockScreenIdleTimeout",
+  "lockScreenOnSystemSleepEnabled",
+  "lockScreenRequirePasswordDelay",
+  "notesEncryptionEnabled"
+] as const satisfies ReadonlyArray<keyof AppSettings>;
+
+export type BackupPreferences = Omit<AppSettings, typeof excludedBackupPreferenceKeys[number]>;
 
 export type BackupArchiveEntry = {
   fileName: string;
@@ -72,15 +83,7 @@ export function createBackupArchiveEntries(content: BackupArchiveContent): Backu
 /**
  * Removes sensitive security configuration that must never be included in a plaintext backup.
  */
-export function getBackupPreferences(settings: AppSettings): Omit<AppSettings,
-  "bruteForceProtectionEnabled"
-  | "lockScreenContentProtectionEnabled"
-  | "lockScreenEnabled"
-  | "lockScreenIdleTimeout"
-  | "lockScreenOnSystemSleepEnabled"
-  | "lockScreenRequirePasswordDelay"
-  | "notesEncryptionEnabled"
-> {
+export function getBackupPreferences(settings: AppSettings): BackupPreferences {
   return {
     clipboardClearDelay: settings.clipboardClearDelay,
     clearCopiedTextOnLockEnabled: settings.clearCopiedTextOnLockEnabled,

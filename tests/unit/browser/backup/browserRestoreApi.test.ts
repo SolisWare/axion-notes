@@ -72,11 +72,11 @@ describe("browserRestoreApi", () => {
 
     await restoreApi.chooseArchive();
 
-    await expect(restoreApi.inspect("browser-selected-backup")).resolves.toEqual({ status: RestoreInspectStatus.INVALID_ARCHIVE });
+    await expect(restoreApi.inspect("browser-selected-backup")).resolves.toEqual({ status: RestoreInspectStatus.DAMAGED_ARCHIVE });
     await expect(restoreApi.apply("browser-selected-backup", {
       notesMode: RestoreNotesMode.REPLACE_CURRENT,
       settingsMode: RestoreSettingsMode.KEEP_CURRENT
-    })).resolves.toEqual({ status: RestoreApplyStatus.INVALID_ARCHIVE });
+    })).resolves.toEqual({ status: RestoreApplyStatus.DAMAGED_ARCHIVE });
     expect(replaceNotes).not.toHaveBeenCalled();
   });
 

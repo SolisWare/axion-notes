@@ -6,7 +6,13 @@
  */
 import * as fs from "node:fs";
 import yauzl, { Entry, ZipFile } from "yauzl";
-import { BackupArchiveFile, parseBackupArchive, ValidatedBackupArchive } from "../../src/backup/restoreArchive";
+import {
+  BackupArchiveFile,
+  BackupArchiveValidationError,
+  BackupArchiveValidationFailure,
+  parseBackupArchive,
+  ValidatedBackupArchive
+} from "../../src/backup/restoreArchive";
 
 export const MAX_BACKUP_ARCHIVE_COMPRESSED_BYTES = 50 * 1024 * 1024;
 export const MAX_BACKUP_ARCHIVE_ENTRIES = 5;
@@ -14,13 +20,20 @@ export const MAX_BACKUP_ARCHIVE_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
 export const MAX_BACKUP_ARCHIVE_ENTRY_BYTES = 20 * 1024 * 1024;
 
 export enum BackupArchiveReadFailure {
+  DAMAGED_ARCHIVE = "damagedArchive",
   INVALID_ARCHIVE = "invalidArchive",
-  READ_FAILED = "readFailed"
+  NOT_AXION_NOTES_BACKUP = "notAxionNotesBackup",
+  READ_FAILED = "readFailed",
+  UNSUPPORTED_VERSION = "unsupportedVersion"
 }
 
 export class BackupArchiveReadError extends Error {
 
-  public constructor(public readonly failure: BackupArchiveReadFailure, message: string) {
+  public constructor(
+    public readonly failure: BackupArchiveReadFailure,
+    message: string,
+    public readonly version?: number
+  ) {
     super(message);
   }
 
@@ -41,6 +54,14 @@ export class BackupArchiveReader {
     } catch (err) {
       if (err instanceof BackupArchiveReadError) {
         throw err;
+      }
+
+      if (err instanceof BackupArchiveValidationError) {
+        throw new BackupArchiveReadError(
+          getReadFailure(err.failure),
+          err.message,
+          err.version
+        );
       }
 
       if (isFileSystemError(err)) {
@@ -168,6 +189,18 @@ export class BackupArchiveReader {
     }
   }
 
+}
+
+function getReadFailure(failure: BackupArchiveValidationFailure): BackupArchiveReadFailure {
+  switch (failure) {
+    case BackupArchiveValidationFailure.NOT_AXION_NOTES_BACKUP:
+      return BackupArchiveReadFailure.NOT_AXION_NOTES_BACKUP;
+    case BackupArchiveValidationFailure.UNSUPPORTED_VERSION:
+      return BackupArchiveReadFailure.UNSUPPORTED_VERSION;
+    case BackupArchiveValidationFailure.DAMAGED_ARCHIVE:
+    default:
+      return BackupArchiveReadFailure.DAMAGED_ARCHIVE;
+  }
 }
 
 function isFileSystemError(error: unknown): error is NodeJS.ErrnoException {

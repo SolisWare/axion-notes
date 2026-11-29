@@ -287,15 +287,24 @@ function Backups(props: BackupsProps) {
         setRestorePasswordDialogOpen(true);
         return RestoreInspectStatus.PASSWORD_REQUIRED;
       case RestoreInspectStatus.INVALID_ARCHIVE:
+      case RestoreInspectStatus.DAMAGED_ARCHIVE:
         setRestorePasswordDialogOpen(false);
-        setRestoreErrorKey("restoreBackupInvalidArchive");
-        return RestoreInspectStatus.INVALID_ARCHIVE;
+        setRestoreErrorKey("restoreBackupDamagedArchive");
+        return inspection.status;
+      case RestoreInspectStatus.NOT_AXION_NOTES_BACKUP:
+        setRestorePasswordDialogOpen(false);
+        setRestoreErrorKey("restoreBackupNotAxionNotesBackup");
+        return inspection.status;
+      case RestoreInspectStatus.UNSUPPORTED_VERSION:
+        setRestorePasswordDialogOpen(false);
+        setRestoreErrorKey(`restoreBackupUnsupportedVersion:${inspection.version ?? "unknown"}`);
+        return inspection.status;
       case RestoreInspectStatus.INVALID_PASSWORD:
         return RestoreInspectStatus.INVALID_PASSWORD;
       case RestoreInspectStatus.FAILED:
       default:
         setRestorePasswordDialogOpen(false);
-        setRestoreErrorKey("restoreBackupFailed");
+        setRestoreErrorKey("restoreBackupReadFailed");
         return RestoreInspectStatus.FAILED;
     }
   };
@@ -342,8 +351,18 @@ function Backups(props: BackupsProps) {
         return;
       }
 
-      if (result.status === RestoreApplyStatus.INVALID_ARCHIVE) {
-        setRestoreErrorKey("restoreBackupInvalidArchive");
+      if (result.status === RestoreApplyStatus.INVALID_ARCHIVE || result.status === RestoreApplyStatus.DAMAGED_ARCHIVE) {
+        setRestoreErrorKey("restoreBackupDamagedArchive");
+        return;
+      }
+
+      if (result.status === RestoreApplyStatus.NOT_AXION_NOTES_BACKUP) {
+        setRestoreErrorKey("restoreBackupNotAxionNotesBackup");
+        return;
+      }
+
+      if (result.status === RestoreApplyStatus.UNSUPPORTED_VERSION) {
+        setRestoreErrorKey(`restoreBackupUnsupportedVersion:${result.version ?? "unknown"}`);
         return;
       }
 
@@ -456,9 +475,10 @@ function Backups(props: BackupsProps) {
             <div className={styles.settingsRowText}>
               <h3 className={styles.settingsSectionTitle}>{t(lastRestoredAt ? "lastBackupRestored" : "noBackupRestored")}</h3>
               <p className={restoreErrorKey ? styles.settingsSectionError : styles.settingsSectionDescription} role={restoreErrorKey ? "alert" : undefined}>
-                {t(restoreErrorKey ?? (lastRestoreDate && lastRestoreTime ? "lastBackupRestoredHelp" : "noBackupRestoredHelp"), {
+                {t(getRestoreMessageKey(restoreErrorKey, lastRestoreDate, lastRestoreTime), {
                   date: lastRestoreDate,
-                  time: lastRestoreTime
+                  time: lastRestoreTime,
+                  version: getRestoreErrorVersion(restoreErrorKey)
                 })}
               </p>
               {isElectron && restoreCheckpointDate && restoreCheckpointTime && (
@@ -577,6 +597,20 @@ function Backups(props: BackupsProps) {
 }
 
 export default Backups;
+
+function getRestoreMessageKey(restoreErrorKey: string | undefined, lastRestoreDate: string | undefined, lastRestoreTime: string | undefined): string {
+  if (restoreErrorKey?.startsWith("restoreBackupUnsupportedVersion:")) {
+    return "restoreBackupUnsupportedVersion";
+  }
+
+  return restoreErrorKey ?? (lastRestoreDate && lastRestoreTime ? "lastBackupRestoredHelp" : "noBackupRestoredHelp");
+}
+
+function getRestoreErrorVersion(restoreErrorKey: string | undefined): string {
+  return restoreErrorKey?.startsWith("restoreBackupUnsupportedVersion:")
+    ? restoreErrorKey.slice("restoreBackupUnsupportedVersion:".length)
+    : "";
+}
 
 function getRestoreProgressStatus(translate: ReturnType<typeof useTranslation>["t"], progress: RestoreProgressEvent): string {
   switch (progress.phase) {

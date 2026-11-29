@@ -128,7 +128,20 @@ describe("BackupArchiveReader", () => {
     ]);
 
     await expect(new BackupArchiveReader().readArchive(archivePath)).rejects.toMatchObject({
-      failure: BackupArchiveReadFailure.INVALID_ARCHIVE
+      failure: BackupArchiveReadFailure.DAMAGED_ARCHIVE
+    } satisfies Partial<BackupArchiveReadError>);
+  });
+
+  it("reports an unsupported Axion Notes archive version", async () => {
+    const archivePath = await writeZip([
+      { fileName: "manifest.json", value: { contentSelection: { appSettings: false, mainWindowState: false }, createdAt: "2026-11-07T12:00:00.000Z", version: 2 } },
+      { fileName: "notes.json", value: [] },
+      { fileName: "note-order.json", value: [] }
+    ]);
+
+    await expect(new BackupArchiveReader().readArchive(archivePath)).rejects.toMatchObject({
+      failure: BackupArchiveReadFailure.UNSUPPORTED_VERSION,
+      version: 2
     } satisfies Partial<BackupArchiveReadError>);
   });
 

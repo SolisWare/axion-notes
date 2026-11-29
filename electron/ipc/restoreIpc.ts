@@ -80,7 +80,7 @@ export function registerRestoreIpc(options: RestoreIpcOptions): void {
       return { state, status: RestoreApplyStatus.APPLIED };
     } catch (err) {
       console.warn("Failed to restore backup:", err);
-      return { status: getApplyFailureStatus(err) };
+      return getApplyFailureResult(err);
     }
   });
 
@@ -100,7 +100,7 @@ export function registerRestoreIpc(options: RestoreIpcOptions): void {
       return { plan: await options.restoreService.inspectRestore(archive, password), status: RestoreInspectStatus.READY };
     } catch (err) {
       console.warn("Failed to inspect backup for restore:", err);
-      return { status: getInspectFailureStatus(err) };
+      return getInspectFailureResult(err);
     }
   });
 }
@@ -125,14 +125,40 @@ function sendRestoreProgress(event: Electron.IpcMainInvokeEvent, progress: Resto
   }
 }
 
-function getApplyFailureStatus(error: unknown): RestoreApplyStatus {
-  return error instanceof BackupArchiveReadError && error.failure === BackupArchiveReadFailure.INVALID_ARCHIVE
-    ? RestoreApplyStatus.INVALID_ARCHIVE
-    : RestoreApplyStatus.FAILED;
+function getApplyFailureResult(error: unknown): RestoreApplyResult {
+  if (!(error instanceof BackupArchiveReadError)) {
+    return { status: RestoreApplyStatus.FAILED };
+  }
+
+  switch (error.failure) {
+    case BackupArchiveReadFailure.DAMAGED_ARCHIVE:
+    case BackupArchiveReadFailure.INVALID_ARCHIVE:
+      return { status: RestoreApplyStatus.DAMAGED_ARCHIVE };
+    case BackupArchiveReadFailure.NOT_AXION_NOTES_BACKUP:
+      return { status: RestoreApplyStatus.NOT_AXION_NOTES_BACKUP };
+    case BackupArchiveReadFailure.UNSUPPORTED_VERSION:
+      return { status: RestoreApplyStatus.UNSUPPORTED_VERSION, version: error.version };
+    case BackupArchiveReadFailure.READ_FAILED:
+    default:
+      return { status: RestoreApplyStatus.FAILED };
+  }
 }
 
-function getInspectFailureStatus(error: unknown): RestoreInspectStatus {
-  return error instanceof BackupArchiveReadError && error.failure === BackupArchiveReadFailure.INVALID_ARCHIVE
-    ? RestoreInspectStatus.INVALID_ARCHIVE
-    : RestoreInspectStatus.FAILED;
+function getInspectFailureResult(error: unknown): RestoreInspectResult {
+  if (!(error instanceof BackupArchiveReadError)) {
+    return { status: RestoreInspectStatus.FAILED };
+  }
+
+  switch (error.failure) {
+    case BackupArchiveReadFailure.DAMAGED_ARCHIVE:
+    case BackupArchiveReadFailure.INVALID_ARCHIVE:
+      return { status: RestoreInspectStatus.DAMAGED_ARCHIVE };
+    case BackupArchiveReadFailure.NOT_AXION_NOTES_BACKUP:
+      return { status: RestoreInspectStatus.NOT_AXION_NOTES_BACKUP };
+    case BackupArchiveReadFailure.UNSUPPORTED_VERSION:
+      return { status: RestoreInspectStatus.UNSUPPORTED_VERSION, version: error.version };
+    case BackupArchiveReadFailure.READ_FAILED:
+    default:
+      return { status: RestoreInspectStatus.FAILED };
+  }
 }

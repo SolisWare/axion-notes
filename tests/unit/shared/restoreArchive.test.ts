@@ -5,8 +5,8 @@
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { describe, expect, it } from "vitest";
-import { BackupArchiveFile, parseBackupArchive } from "../../../src/backup/restoreArchive";
-import { createBackupArchiveEntries } from "../../../src/backup/backupArchive";
+import { BackupArchiveFile, BackupArchiveValidationFailure, parseBackupArchive } from "../../../src/backup/restoreArchive";
+import { createBackupArchiveEntries, getBackupPreferences } from "../../../src/backup/backupArchive";
 import { defaultAppSettings } from "../../../src/settings/defaultSettings";
 
 describe("restoreArchive", () => {
@@ -90,6 +90,33 @@ describe("restoreArchive", () => {
       clipboardClearDelay: defaultAppSettings.clipboardClearDelay,
       clearCopiedTextOnLockEnabled: defaultAppSettings.clearCopiedTextOnLockEnabled
     });
+  });
+
+  it("uses defaults for missing safe preferences and ignores future safe preference fields", () => {
+    const archiveFiles = createArchiveFiles({
+      appSettings: defaultAppSettings,
+      contentSelection: { appSettings: true, mainWindowState: false }
+    });
+    const preferences = getFile(archiveFiles, "app-preferences.json");
+    preferences.content = JSON.stringify({ futurePreference: "ignored" });
+
+    const archive = parseBackupArchive(archiveFiles);
+
+    expect(archive.appSettings).toEqual(getBackupPreferences(defaultAppSettings));
+  });
+
+  it("identifies an unsupported archive version", () => {
+    const archiveFiles = createArchiveFiles();
+    const manifest = getFile(archiveFiles, "manifest.json");
+    manifest.content = JSON.stringify({
+      ...JSON.parse(manifest.content),
+      version: 2
+    });
+
+    expect(() => parseBackupArchive(archiveFiles)).toThrow(expect.objectContaining({
+      failure: BackupArchiveValidationFailure.UNSUPPORTED_VERSION,
+      version: 2
+    }));
   });
 
   it("rejects missing, unknown, and duplicate archive entries", () => {
