@@ -25,6 +25,9 @@
       "category": "public.app-category.productivity",
       "icon": "public/axion_notes_icon.icns"
     },
+    "dmg": {
+      "icon": "public/axion_notes_mounted-installer.icns"
+    },
     "win": {
       "target": "nsis",
       "icon": "public/axion_notes_icon.ico"
