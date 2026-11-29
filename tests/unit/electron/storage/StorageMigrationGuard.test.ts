@@ -8,12 +8,12 @@ import type { BrowserWindow } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NoteService } from "../../../../electron/storage/NoteService";
 
-const { app, BrowserWindow, dialog } = vi.hoisted(() => ({
+const { app, browserWindow, dialog } = vi.hoisted(() => ({
   app: {
     on: vi.fn(),
     quit: vi.fn()
   },
-  BrowserWindow: {
+  browserWindow: {
     getFocusedWindow: vi.fn()
   },
   dialog: {
@@ -23,7 +23,7 @@ const { app, BrowserWindow, dialog } = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({
   app,
-  BrowserWindow,
+  BrowserWindow: browserWindow,
   dialog
 }));
 
@@ -92,7 +92,7 @@ describe("StorageMigrationGuard", () => {
   it("requires confirmation before quitting during migration and permits the confirmed retry", () => {
     const noteService = createNoteService(true);
     const focusedWindow = createWindow();
-    BrowserWindow.getFocusedWindow.mockReturnValue(focusedWindow.window);
+    browserWindow.getFocusedWindow.mockReturnValue(focusedWindow.window);
     dialog.showMessageBoxSync.mockReturnValue(1);
     registerStorageMigrationGuard(noteService);
     const firstQuitEvent = createCloseEvent();
@@ -115,7 +115,7 @@ describe("StorageMigrationGuard", () => {
 
   it("shows the quit confirmation without a parent window when none is focused", () => {
     const noteService = createNoteService(true);
-    BrowserWindow.getFocusedWindow.mockReturnValue(undefined);
+    browserWindow.getFocusedWindow.mockReturnValue(undefined);
     dialog.showMessageBoxSync.mockReturnValue(0);
     registerStorageMigrationGuard(noteService);
     const quitEvent = createCloseEvent();
