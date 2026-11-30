@@ -37,7 +37,11 @@ export const settingsApi = {
         return;
       }
 
-      callback(JSON.parse(event.newValue) as AppSettings);
+      try {
+        callback(JSON.parse(event.newValue) as AppSettings);
+      } catch (err) {
+        console.error("Failed to process browser app settings change:", err);
+      }
     };
 
     window.addEventListener("storage", listener);
