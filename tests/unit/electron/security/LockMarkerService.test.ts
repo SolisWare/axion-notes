@@ -13,6 +13,7 @@ import { LockMarkerService } from "../../../../electron/security/LockMarkerServi
 const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(temporaryDirectories.splice(0).map((directory) => fs.promises.rm(directory, { force: true, recursive: true })));
 });
 
@@ -50,6 +51,22 @@ describe("LockMarkerService", () => {
     await service.removeLockMarker();
 
     expect(await service.hasLockMarker()).toBe(false);
+  });
+
+  it("propagates unexpected marker access failures", async () => {
+    const { service } = await createService();
+    const error = Object.assign(new Error("Access denied"), { code: "EACCES" });
+    vi.spyOn(fs.promises, "access").mockRejectedValue(error);
+
+    await expect(service.hasLockMarker()).rejects.toBe(error);
+  });
+
+  it("propagates unexpected marker removal failures", async () => {
+    const { service } = await createService();
+    const error = Object.assign(new Error("Access denied"), { code: "EACCES" });
+    vi.spyOn(fs.promises, "unlink").mockRejectedValue(error);
+
+    await expect(service.removeLockMarker()).rejects.toBe(error);
   });
 });
 
