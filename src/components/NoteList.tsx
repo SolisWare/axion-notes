@@ -466,6 +466,7 @@ function NoteList(props: NoteListProps) {
                       <button
                         aria-label={t("unfoldNote")}
                         className={styles.unfoldButton}
+                        data-testid="note-list-unfold-button"
                         onClick={() => handleUnfoldNote(note)}
                         onPointerDown={(event) => event.stopPropagation()}
                         title={t("unfoldNote")}
