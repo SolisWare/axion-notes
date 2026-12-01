@@ -10,7 +10,9 @@ import path from "node:path";
 import { createBrowserBackupArchive } from "../../../src/browser/backup/browserBackupArchive";
 import { BackupSource } from "../../../src/types/BackupSource";
 import { NoteType } from "../../../src/types/NoteType";
+import { BackupArchiveReader } from "../../../electron/storage/BackupArchiveReader";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { getTestMainWindowState, setTestMainWindowBounds } from "../../utils/e2e/mainWindowState";
 
 const backupFileName = "axion-notes-backup.zip";
 const archivedNote: NoteType = {
@@ -29,6 +31,7 @@ const laterNote: NoteType = {
   lastModifiedOn: new Date("2026-11-07T11:00:00.000Z"),
   title: "Later E2E note"
 };
+const backupWindowBounds = { height: 640, width: 900, x: 40, y: 60 };
 
 test.describe("Backup restore", () => {
   let desktopApp: TestElectronApp | undefined;
@@ -95,6 +98,84 @@ test.describe("Backup restore", () => {
     await settingsPage.getByRole("dialog", { name: "Restore checkpoint…" }).getByRole("button", { name: "Restore checkpoint…" }).click();
 
     await expectNotes(desktopApp.page, [archivedNote, laterNote]);
+  });
+
+  test("captures current main-window bounds in a backup without requiring an app restart", async () => {
+    desktopApp = await launchTestElectronApp();
+    userDataDir = desktopApp.userDataDir;
+
+    await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
+    await setTestMainWindowBounds(desktopApp, backupWindowBounds);
+    const currentWindowState = await getTestMainWindowState(desktopApp);
+
+    const settingsPage = await openSettings(desktopApp);
+    await settingsPage.getByRole("button", { name: "Backups" }).click();
+    await setUpBackups(settingsPage);
+    await settingsPage.getByRole("button", { name: "Create backup" }).click();
+    await expect(settingsPage.getByRole("status")).toHaveText("Backup created");
+
+    await expect(new BackupArchiveReader().readArchive(path.join(userDataDir, "backup", backupFileName))).resolves.toMatchObject({
+      mainWindowState: currentWindowState
+    });
+  });
+
+  test("saves a copy of the managed backup and deletes only the managed archive", async () => {
+    desktopApp = await launchTestElectronApp();
+    userDataDir = desktopApp.userDataDir;
+    const managedArchivePath = path.join(userDataDir, "backup", backupFileName);
+    const exportedArchivePath = path.join(userDataDir, "exported-backup.zip");
+
+    await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
+    await setNote(desktopApp.page, archivedNote);
+
+    const settingsPage = await openSettings(desktopApp);
+    await settingsPage.getByRole("button", { name: "Backups" }).click();
+    await setUpBackups(settingsPage);
+    await settingsPage.getByRole("button", { name: "Create backup" }).click();
+    await expect(settingsPage.getByRole("status")).toHaveText("Backup created");
+
+    await desktopApp.app.evaluate(({ dialog }, destinationPath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: destinationPath }) as never;
+    }, exportedArchivePath);
+    await settingsPage.getByRole("button", { name: "Save a copy…" }).click();
+    await expect(settingsPage.getByRole("status")).toHaveText("Backup copy saved");
+    await expect(fs.promises.readFile(exportedArchivePath)).resolves.toEqual(await fs.promises.readFile(managedArchivePath));
+
+    await settingsPage.getByRole("button", { name: "Delete backup" }).click();
+    const confirmationDialog = settingsPage.getByRole("dialog", { name: "Delete Backup" });
+    await confirmationDialog.getByRole("button", { name: "Delete backup" }).click();
+    await expect(settingsPage.getByRole("status")).toHaveText("Backup deleted");
+    await expect(fs.promises.access(managedArchivePath)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(fs.promises.access(exportedArchivePath)).resolves.toBeUndefined();
+    await expect(settingsPage.getByRole("button", { name: "Save a copy…" })).toHaveCount(0);
+  });
+
+  test("omits deselected preferences and main-window state from the managed archive", async () => {
+    desktopApp = await launchTestElectronApp();
+    userDataDir = desktopApp.userDataDir;
+
+    await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
+    await setNote(desktopApp.page, archivedNote);
+
+    const settingsPage = await openSettings(desktopApp);
+    await settingsPage.getByRole("button", { name: "Backups" }).click();
+    await setUpBackups(settingsPage);
+    await settingsPage.getByRole("button", { name: "Options..." }).click();
+    const optionsDialog = settingsPage.getByRole("dialog", { name: "Backup Options" });
+    await optionsDialog.getByRole("checkbox", { name: "App preferences" }).uncheck();
+    await optionsDialog.getByRole("checkbox", { name: "Main-window layout" }).uncheck();
+    await optionsDialog.getByRole("button", { name: "Save" }).click();
+    await expect(optionsDialog).toBeHidden();
+
+    await settingsPage.getByRole("button", { name: "Create backup" }).click();
+    await expect(settingsPage.getByRole("status")).toHaveText("Backup created");
+
+    await expect(new BackupArchiveReader().readArchive(path.join(userDataDir, "backup", backupFileName))).resolves.toMatchObject({
+      appSettings: undefined,
+      contentSelection: { appSettings: false, mainWindowState: false },
+      mainWindowState: undefined,
+      notes: [expect.objectContaining({ id: archivedNote.id })]
+    });
   });
 
   test("restores an external backup without configuring backup creation", async () => {

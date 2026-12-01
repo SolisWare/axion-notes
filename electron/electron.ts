@@ -14,6 +14,7 @@ import * as fs from 'node:fs';
 import appVersionConfig from "../app-version-config.json";
 import { AppVersionResolver } from "../src/utils/app-version/AppVersionResolver";
 import { createMainWindow } from "./windows/createMainWindow";
+import { saveMainWindowState } from "./windows/mainWindowState";
 import { closeNoteWindows } from "./windows/createNoteWindow";
 import { closeSettingsWindow } from "./windows/createSettingsWindow";
 import { createSplashWindow } from "./windows/createSplashWindow";
@@ -62,6 +63,7 @@ const bruteForceProtectionRecordPath = path.join(appSecurityDir, 'brute-force-pr
 const passwordRecordPath = path.join(appSecurityDir, 'password.json');
 let currentSettings: AppSettings | undefined;
 let lockStateService: LockStateService | undefined;
+let mainWindow: BrowserWindow | undefined;
 let settingsService: SettingsService | undefined;
 
 async function loadAppSettings(settingsService: SettingsService, refreshFromDisk = false): Promise<{ settings: AppSettings; hasSettingsFile: boolean }> {
@@ -160,7 +162,18 @@ app.on("ready", async () => {
   const noteService = new NoteService(appDataDir, encryptionRecordPath, encryptionService, encryptionKeyService);
   const backupStateStorage = new BackupStateStorage(appBackupDir);
   const backupService = new BackupService(backupStateStorage);
-  const backupArchiveService = new BackupArchiveService(appBackupDir, backupStateStorage, noteService, settingsService, mainWindowStateFilePath);
+  const backupArchiveService = new BackupArchiveService(
+    appBackupDir,
+    backupStateStorage,
+    noteService,
+    settingsService,
+    mainWindowStateFilePath,
+    () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        saveMainWindowState(mainWindow, mainWindowStateFilePath);
+      }
+    }
+  );
   const backupArchiveReader = new BackupArchiveReader();
   const restoreStateStorage = new RestoreStateStorage(appBackupDir);
   const restoreCheckpointService = new RestoreCheckpointService(appBackupDir, backupArchiveService, backupArchiveReader);
@@ -221,7 +234,7 @@ app.on("ready", async () => {
     restoreStateStorage,
     settingsService
   });
-  createMainWindow({
+  mainWindow = createMainWindow({
     mainWindowStateFilePath,
     initialNoteLayout: currentSettings?.noteLayout ?? NoteLayoutPreference.GRID,
     lockStateService,
@@ -257,7 +270,7 @@ app.on('activate', async () => {
 
     const splashWindow = createSplashWindow();
 
-    createMainWindow({
+    mainWindow = createMainWindow({
       mainWindowStateFilePath,
       initialNoteLayout: settings.noteLayout,
       lockStateService,

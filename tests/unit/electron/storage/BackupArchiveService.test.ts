@@ -71,6 +71,7 @@ describe("BackupArchiveService", () => {
     }]);
     expect(parseEntry(entries, "note-order.json")).toEqual(["note-1"]);
     expect(noteService.getNotesForBackup).toHaveBeenCalledWith(undefined);
+    expect(noteService.waitForPendingWrites).toHaveBeenCalledOnce();
   });
 
   it("creates an archive that can be read back for restore", async () => {
@@ -174,6 +175,38 @@ describe("BackupArchiveService", () => {
     });
   });
 
+  it("captures the current main-window state instead of stale state saved by a previous session", async () => {
+    const staleState = {
+      bounds: { height: 500, width: 700, x: 10, y: 20 },
+      isMaximized: false
+    };
+    const currentState = {
+      bounds: { height: 900, width: 1440, x: 120, y: 80 },
+      isMaximized: true
+    };
+    const saveCurrentMainWindowState = vi.fn();
+    const { backupDirectory, mainWindowStateFilePath, service, settingsService, stateStorage } = await createService(true, saveCurrentMainWindowState);
+    saveCurrentMainWindowState.mockImplementation(() => {
+      fs.writeFileSync(mainWindowStateFilePath, JSON.stringify(currentState), "utf-8");
+    });
+    await fs.promises.writeFile(mainWindowStateFilePath, JSON.stringify(staleState), "utf-8");
+    await stateStorage.setState({
+      version: 1,
+      initializedAt: "2026-11-05T12:00:00.000Z",
+      contentSelection: {
+        appSettings: false,
+        mainWindowState: true
+      }
+    });
+
+    await expect(service.createArchive()).resolves.toMatchObject({ status: BackupCreateStatus.CREATED });
+
+    expect(settingsService.waitForPendingSettingsWrite).toHaveBeenCalledOnce();
+    expect(saveCurrentMainWindowState).toHaveBeenCalledOnce();
+    const entries = await readArchiveEntries(path.join(backupDirectory, BACKUP_ARCHIVE_FILE_NAME));
+    expect(parseEntry(entries, "main-window-state.json")).toEqual(currentState);
+  });
+
   it("requests an encryption password before reading a locked vault", async () => {
     const { noteService, service, stateStorage } = await createService(false);
     await stateStorage.setState({
@@ -261,10 +294,10 @@ describe("BackupArchiveService", () => {
   });
 });
 
-async function createService(isEncryptionUnlocked: boolean): Promise<{
+async function createService(isEncryptionUnlocked: boolean, saveCurrentMainWindowState: () => void = () => undefined): Promise<{
   backupDirectory: string;
   mainWindowStateFilePath: string;
-  noteService: { getNotesForBackup: ReturnType<typeof vi.fn>; isEncryptionUnlocked: ReturnType<typeof vi.fn> };
+  noteService: { getNotesForBackup: ReturnType<typeof vi.fn>; isEncryptionUnlocked: ReturnType<typeof vi.fn>; waitForPendingWrites: ReturnType<typeof vi.fn> };
   service: BackupArchiveService;
   settingsService: { getSettings: ReturnType<typeof vi.fn> };
   stateStorage: BackupStateStorage;
@@ -282,10 +315,12 @@ async function createService(isEncryptionUnlocked: boolean): Promise<{
       createdOn: new Date("2026-11-05T12:00:00.000Z"),
       lastModifiedOn: new Date("2026-11-05T12:00:00.000Z")
     }]),
-    isEncryptionUnlocked: vi.fn(() => isEncryptionUnlocked)
+    isEncryptionUnlocked: vi.fn(() => isEncryptionUnlocked),
+    waitForPendingWrites: vi.fn().mockResolvedValue(undefined)
   };
   const settingsService = {
-    getSettings: vi.fn().mockResolvedValue(defaultAppSettings)
+    getSettings: vi.fn().mockResolvedValue(defaultAppSettings),
+    waitForPendingSettingsWrite: vi.fn().mockResolvedValue(undefined)
   };
 
   return {
@@ -298,6 +333,7 @@ async function createService(isEncryptionUnlocked: boolean): Promise<{
       noteService as unknown as NoteService,
       settingsService as unknown as SettingsService,
       mainWindowStateFilePath,
+      saveCurrentMainWindowState,
       () => new Date("2026-11-05T12:30:00.000Z")
     ),
     settingsService,

@@ -328,6 +328,14 @@ export class NoteService {
   }
 
   /**
+   * Waits until all note changes already accepted by this service are written.
+   */
+  public async waitForPendingWrites(): Promise<void> {
+    await this.plaintextWriteQueue;
+    await this.encryptedWriteQueue;
+  }
+
+  /**
    * Replaces the complete note library after first writing and verifying a staged layout.
    * Encrypted libraries require their current password when they are locked.
    */

@@ -5,7 +5,7 @@
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, Page, test } from "@playwright/test";
-import { strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 test.describe("Web backup restore", () => {
   test.beforeEach(async ({ page }) => {
@@ -48,6 +48,46 @@ test.describe("Web backup restore", () => {
       expect.arrayContaining(["Current note", "Restored note"])
     );
     await expect(page.locator(".ProseMirror").filter({ hasText: "Restored content" })).toBeVisible();
+  });
+
+  test("downloads a backup archive containing current notes and browser-safe preferences", async ({ page }) => {
+    await openNotesView(page);
+    await page.getByRole("button", { name: "New note" }).click();
+    await page.getByPlaceholder("Title").fill("Downloaded note");
+    await page.locator(".ProseMirror").fill("Downloaded content");
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Backups" }).click();
+    await page.getByRole("button", { name: "Set up backups" }).click();
+    await page.getByRole("dialog", { name: "Backup Options" }).getByRole("button", { name: "Save" }).click();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download backup" }).click();
+    const download = await downloadPromise;
+    const stream = await download.createReadStream();
+
+    if (!stream) {
+      throw new Error("Could not read the downloaded backup archive.");
+    }
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(chunk));
+    }
+
+    const archiveEntries = unzipSync(Buffer.concat(chunks));
+    const manifest = JSON.parse(strFromU8(archiveEntries["manifest.json"])) as Record<string, unknown>;
+    const notes = JSON.parse(strFromU8(archiveEntries["notes.json"])) as Array<Record<string, unknown>>;
+
+    expect(download.suggestedFilename()).toMatch(/^axion-notes-backup-.+\.zip$/);
+    expect(manifest).toMatchObject({
+      contentSelection: { appSettings: true, mainWindowState: false },
+      source: "web",
+      version: 1
+    });
+    expect(notes).toEqual([expect.objectContaining({ content: "Downloaded content", title: "Downloaded note" })]);
+    expect(Object.hasOwn(archiveEntries, "app-preferences.json")).toBe(true);
+    expect(Object.hasOwn(archiveEntries, "main-window-state.json")).toBe(false);
   });
 });
 

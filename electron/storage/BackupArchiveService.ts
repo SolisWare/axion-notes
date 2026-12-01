@@ -32,6 +32,7 @@ export class BackupArchiveService {
     private readonly noteService: NoteService,
     private readonly settingsService: SettingsService,
     private readonly mainWindowStateFilePath: string,
+    private readonly saveCurrentMainWindowState: () => void = () => undefined,
     private readonly getCurrentDate: () => Date = () => new Date()
   ) {
   }
@@ -53,6 +54,7 @@ export class BackupArchiveService {
     let notes: NoteType[];
 
     try {
+      await this.noteService.waitForPendingWrites();
       notes = await this.noteService.getNotesForBackup(password);
     } catch {
       return { status: BackupCreateStatus.INVALID_PASSWORD };
@@ -126,6 +128,7 @@ export class BackupArchiveService {
       throw new Error("An encryption password is required to create a restore checkpoint.");
     }
 
+    await this.noteService.waitForPendingWrites();
     const notes = await this.noteService.getNotesForBackup(password);
     await this.writeArchive(destinationPath, {
       appSettings: true,
@@ -135,6 +138,11 @@ export class BackupArchiveService {
 
   private async writeArchive(archivePath: string, contentSelection: BackupContentSelection, notes: NoteType[], createdAt: string): Promise<void> {
     await fs.promises.mkdir(path.dirname(archivePath), { recursive: true });
+    await this.settingsService.waitForPendingSettingsWrite();
+
+    if (contentSelection.mainWindowState) {
+      this.saveCurrentMainWindowState();
+    }
 
     const temporaryArchivePath = `${archivePath}.tmp`;
     const zip = new yazl.ZipFile();

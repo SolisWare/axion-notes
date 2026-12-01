@@ -23,6 +23,13 @@ export function saveMainWindowStateOnClose(window: BrowserWindow, mainWindowStat
     return;
   }
 
+  saveMainWindowState(window, mainWindowStateFilePath);
+}
+
+/**
+ * Saves the current main-window state without applying close-specific suppression.
+ */
+export function saveMainWindowState(window: BrowserWindow, mainWindowStateFilePath: string): void {
   if (!window.isResizable()) {
     saveMainWindowPositionState(window, mainWindowStateFilePath);
     return;

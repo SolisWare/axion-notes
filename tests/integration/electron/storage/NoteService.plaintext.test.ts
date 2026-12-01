@@ -70,6 +70,46 @@ describe("NoteService plaintext storage", () => {
     await expectPersistedNotes(context, [restoredNote]);
   });
 
+  it("does not finish waiting for pending writes until the queued note is durable", async () => {
+    const context = await createContext();
+    let releaseFirstRename: (() => void) | undefined;
+    const firstRenameBlocked = new Promise<void>((resolve) => {
+      releaseFirstRename = resolve;
+    });
+    let hasBlockedFirstRename = false;
+    const renamePath = vi.fn(async (oldPath: string, newPath: string) => {
+      if (!hasBlockedFirstRename) {
+        hasBlockedFirstRename = true;
+        await firstRenameBlocked;
+      }
+
+      await fs.promises.rename(oldPath, newPath);
+    });
+    const encryptionService = new EncryptionService();
+    const service = new NoteService(
+      context.appDataDir,
+      context.encryptionRecordPath,
+      encryptionService,
+      new EncryptionKeyService(encryptionService),
+      renamePath
+    );
+    const note = createNote("pending-note", "Pending", "Pending content", 1);
+    let didFinishWaiting = false;
+
+    service.setNote(note);
+    const pendingWrites = service.waitForPendingWrites().then(() => {
+      didFinishWaiting = true;
+    });
+
+    await vi.waitFor(() => expect(renamePath).toHaveBeenCalledOnce());
+    expect(didFinishWaiting).toBe(false);
+
+    releaseFirstRename?.();
+    await pendingWrites;
+
+    await expectPersistedNotes(context, [note]);
+  });
+
   it("returns an empty library for a missing directory and skips corrupt plaintext notes", async () => {
     const context = await createContext();
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
