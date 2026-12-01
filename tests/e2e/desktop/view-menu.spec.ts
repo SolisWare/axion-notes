@@ -62,8 +62,9 @@ test.describe("View menu", () => {
     await desktopApp.page.reload();
 
     await clickViewMenuItem(desktopApp, "listView");
-    await expect(desktopApp.page.getByText("Folded list note content")).toBeVisible();
-    await desktopApp.page.getByRole("button", { exact: true, name: "Unfold note" }).click();
+    const foldedNoteContent = desktopApp.page.getByText("Folded list note content");
+    await expect(foldedNoteContent).toBeVisible();
+    await foldedNoteContent.locator("xpath=parent::div/following-sibling::button").click();
 
     await expect(desktopApp.page.getByPlaceholder("Title")).toHaveValue("Folded list note");
     await expect.poll(async () => {
