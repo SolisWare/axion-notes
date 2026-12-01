@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import NoteRichTextEditor from "../../../../src/components/NoteRichTextEditor";
+import { getNoteFontFamily, NoteFontPreference } from "../../../../src/settings/NoteFontPreference";
 import { RichTextFormatAction, RichTextFormatCommand } from "../../../../src/types/RichTextFormatCommand";
 import { getInactiveRichTextFormatState } from "../../../../src/types/RichTextFormatState";
 import { SystemTheme } from "../../../../src/theme/SystemTheme";
@@ -98,6 +99,66 @@ describe("NoteRichTextEditor", () => {
     const { editor } = await applyControlledFormatAction(command);
 
     await waitFor(() => expect(editor.querySelector(selector)).toHaveTextContent("Format me"));
+  });
+
+  it("renders persisted font size and family styling", async () => {
+    renderEditor({
+      content: "Format me",
+      richContent: {
+        content: [{
+          content: [{
+            marks: [{
+              attrs: {
+                fontFamily: getNoteFontFamily(NoteFontPreference.LORA),
+                fontSize: "20px"
+              },
+              type: "textStyle"
+            }],
+            text: "Format me",
+            type: "text"
+          }],
+          type: "paragraph"
+        }],
+        type: "doc"
+      }
+    });
+    const editor = await getEditor();
+
+    await waitFor(() => {
+      const styledText = editor.querySelector("span[style*='20px']");
+      expect(styledText).toHaveTextContent("Format me");
+      expect(styledText).toHaveStyle({ fontFamily: getNoteFontFamily(NoteFontPreference.LORA) });
+    });
+  });
+
+  it("clears inline formatting and handles the editor-specific highlight shortcut", async () => {
+    const user = userEvent.setup();
+    const onFormatActionRequestHandled = vi.fn();
+    const { rerender } = renderEditor({ content: "Format me", onFormatActionRequestHandled });
+    const editor = await getEditor();
+
+    await selectAllText(user, editor);
+    rerender(createEditorElement({
+      content: "Format me",
+      formatActionRequest: { id: 10, command: RichTextFormatCommand.BOLD },
+      onFormatActionRequestHandled
+    }));
+    await waitFor(() => expect(editor.querySelector("strong")).toHaveTextContent("Format me"));
+
+    await selectAllText(user, editor);
+    fireEvent.keyDown(editor, { ctrlKey: true, key: "H", shiftKey: true });
+    await waitFor(() => expect(editor.querySelector("mark")).toHaveTextContent("Format me"));
+
+    rerender(createEditorElement({
+      content: "Format me",
+      formatActionRequest: { id: 11, command: RichTextFormatCommand.CLEAR_FORMATTING },
+      onFormatActionRequestHandled
+    }));
+    await waitFor(() => expect(onFormatActionRequestHandled).toHaveBeenCalledWith(11));
+    await waitFor(() => {
+      expect(editor.querySelector("strong")).toBeNull();
+      expect(editor.querySelector("mark")).toBeNull();
+    });
   });
 
   it("routes native rich-text commands only to the focused editor", async () => {
