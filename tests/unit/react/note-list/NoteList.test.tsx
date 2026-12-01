@@ -212,8 +212,55 @@ describe("NoteList", () => {
     expect(props.handleMoveNoteToTop).toHaveBeenCalledWith(foldedNote.id);
 
     openFoldedNoteContextMenu();
+    act(() => lastContextMenuProps().onMoveNoteToBottom());
+    expect(props.handleMoveNoteToBottom).toHaveBeenCalledWith(foldedNote.id);
+
+    openFoldedNoteContextMenu();
+    act(() => lastContextMenuProps().onDeleteNote());
+    expect(props.handleDeleteNoteButton).toHaveBeenCalledWith(foldedNote.id);
+
+    openFoldedNoteContextMenu();
+    act(() => lastContextMenuProps().onTogglePin());
+    expect(props.handleToggleNotePin).toHaveBeenCalledWith(foldedNote);
+
+    openFoldedNoteContextMenu();
+    act(() => lastContextMenuProps().onToggleFold());
+    expect(props.handleNoteSave).toHaveBeenCalledWith({ ...foldedNote, isFolded: false });
+
+    openFoldedNoteContextMenu();
     fireEvent.pointerDown(document);
     await waitFor(() => expect(screen.queryByTestId("note-context-menu")).not.toBeInTheDocument());
+
+    openFoldedNoteContextMenu();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("note-context-menu")).not.toBeInTheDocument());
+  });
+
+  it("does not save an unchanged context-menu colour and clears a pending indicator click on unmount", () => {
+    vi.useFakeTimers();
+    const props = createProps({ notes: [foldedNote] });
+    const { container, unmount } = render(<NoteList {...props} />);
+
+    openFoldedNoteContextMenu();
+    act(() => lastContextMenuProps().onNoteColorChange(foldedNote.bgcolor));
+    expect(props.handleNoteSave).not.toHaveBeenCalled();
+
+    fireEvent.click(getDragIndicatorRow(container));
+    unmount();
+    act(() => vi.advanceTimersByTime(220));
+    expect(props.handleNoteSave).not.toHaveBeenCalled();
+  });
+
+  it("uses the body as the folded-note primary text when its title is hidden or blank", () => {
+    const hiddenTitle = createNote({ content: "\n  First body line\nSecond body line", isFolded: true, isTitleHidden: true, title: "Hidden" });
+    const blankTitle = createNote({ content: "\n  Another body line", id: "blank-title", isFolded: true, title: "   " });
+
+    const { container } = render(<NoteList {...createProps({ notes: [hiddenTitle, blankTitle] })} />);
+
+    expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
+    expect(screen.getByText("First body line").className).toContain("listItemBodyPrimary");
+    expect(screen.getByText("Another body line").className).toContain("listItemBodyPrimary");
+    expect(container.querySelectorAll("[class*='listItemTitle']")).toHaveLength(0);
   });
 
   it("uses context-menu selection semantics for selected and unselected notes", async () => {

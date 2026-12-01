@@ -42,6 +42,39 @@ test.describe("View menu", () => {
     await expect.poll(() => getViewMenuItemState(desktopApp!, "gridView")).toEqual({ checked: true, label: "Grid view" });
     await expect.poll(() => getViewMenuItemState(desktopApp!, "listView")).toEqual({ checked: false, label: "List view" });
   });
+
+  test("unfolds a list note and preserves the expanded state after reloading", async () => {
+    desktopApp = await launchTestElectronApp();
+    userDataDir = desktopApp.userDataDir;
+
+    await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
+    await desktopApp.page.evaluate(async () => {
+      await window.api.storage.setNote({
+        bgcolor: "yellow",
+        content: "Folded list note content",
+        createdOn: new Date("2026-12-01T12:00:00.000Z"),
+        id: "folded-list-note",
+        isFolded: true,
+        lastModifiedOn: new Date("2026-12-01T12:00:00.000Z"),
+        title: "Folded list note"
+      });
+    });
+    await desktopApp.page.reload();
+
+    await clickViewMenuItem(desktopApp, "listView");
+    await expect(desktopApp.page.getByText("Folded list note content")).toBeVisible();
+    await desktopApp.page.getByRole("button", { exact: true, name: "Unfold note" }).click();
+
+    await expect(desktopApp.page.getByPlaceholder("Title")).toHaveValue("Folded list note");
+    await expect.poll(async () => {
+      return desktopApp!.page.evaluate(async () => {
+        return (await window.api.storage.getNotes()).find((note) => note.id === "folded-list-note")?.isFolded;
+      });
+    }).toBe(false);
+
+    await desktopApp.page.reload();
+    await expect(desktopApp.page.getByPlaceholder("Title")).toHaveValue("Folded list note");
+  });
 });
 
 async function clickViewMenuItem(desktopApp: TestElectronApp, menuItemId: string): Promise<void> {
