@@ -11,6 +11,12 @@ import { describe, expect, it, vi } from "vitest";
 import Backups from "../../../../src/views/SettingsWindow/pages/Backups";
 import { SystemTheme } from "../../../../src/theme/SystemTheme";
 import { defaultAppSettings } from "../../../../src/settings/defaultSettings";
+import { BackupCreateStatus } from "../../../../src/types/BackupCreateResult";
+import { RestoreApplyStatus } from "../../../../src/types/RestoreApplyResult";
+import { RestoreChooseStatus } from "../../../../src/types/RestoreChooseResult";
+import { RestoreInspectStatus } from "../../../../src/types/RestoreInspectResult";
+import { RestoreNotesMode } from "../../../../src/types/RestoreNotesMode";
+import { RestoreSettingsMode } from "../../../../src/types/RestoreSettingsMode";
 import { installDesktopApiMock } from "../../../utils/electron/createDesktopApiMock";
 
 vi.mock("../../../../src/utils/UserAgent", () => ({
@@ -293,6 +299,106 @@ describe("Backups", () => {
     expect(await screen.findByRole("button", { name: "Create new backup" })).toBeInTheDocument();
     expect(screen.getByText("Last backup created")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Backup created");
+  });
+
+  it("requests a password only when encrypted backup creation requires one", async () => {
+    const user = userEvent.setup();
+    const configuredState = {
+      version: 1 as const,
+      initializedAt: "2026-11-05T12:00:00.000Z",
+      contentSelection: { appSettings: true, mainWindowState: true }
+    };
+    const desktopApi = installDesktopApiMock({
+      backup: {
+        createArchive: vi.fn()
+          .mockResolvedValueOnce({ status: BackupCreateStatus.PASSWORD_REQUIRED })
+          .mockResolvedValueOnce({
+            status: BackupCreateStatus.CREATED,
+            state: { ...configuredState, lastBackupCreatedAt: "2026-11-05T12:30:00.000Z" }
+          }),
+        getState: vi.fn().mockResolvedValue(configuredState)
+      }
+    });
+
+    render(<Backups appSettings={defaultAppSettings} theme={SystemTheme.LIGHT} />);
+
+    await user.click(await screen.findByRole("button", { name: "Create backup" }));
+    const passwordDialog = await screen.findByRole("dialog", { name: "Create backup" });
+    await user.type(within(passwordDialog).getByLabelText("Current password"), "backup-password");
+    await user.click(within(passwordDialog).getByRole("button", { name: "Create backup" }));
+
+    expect(desktopApi.backup.createArchive).toHaveBeenNthCalledWith(1, undefined);
+    expect(desktopApi.backup.createArchive).toHaveBeenNthCalledWith(2, "backup-password");
+    expect(await screen.findByRole("status")).toHaveTextContent("Backup created");
+  });
+
+  it("updates the content selection of an established backup configuration", async () => {
+    const user = userEvent.setup();
+    const configuredState = {
+      version: 1 as const,
+      initializedAt: "2026-11-05T12:00:00.000Z",
+      contentSelection: { appSettings: true, mainWindowState: true }
+    };
+    const desktopApi = installDesktopApiMock({
+      backup: {
+        getState: vi.fn().mockResolvedValue(configuredState),
+        updateContentSelection: vi.fn().mockResolvedValue({
+          ...configuredState,
+          contentSelection: { appSettings: false, mainWindowState: true }
+        })
+      }
+    });
+
+    render(<Backups appSettings={defaultAppSettings} theme={SystemTheme.LIGHT} />);
+
+    await user.click(await screen.findByRole("button", { name: "Options..." }));
+    const optionsDialog = await screen.findByRole("dialog", { name: "Backup Options" });
+    await user.click(within(optionsDialog).getByRole("checkbox", { name: "App preferences" }));
+    await user.click(within(optionsDialog).getByRole("button", { name: "Save" }));
+
+    expect(desktopApi.backup.updateContentSelection).toHaveBeenCalledWith({
+      appSettings: false,
+      mainWindowState: true
+    });
+  });
+
+  it("reports an apply-time damaged archive failure without restarting", async () => {
+    const user = userEvent.setup();
+    const desktopApi = installDesktopApiMock({
+      restore: {
+        apply: vi.fn().mockResolvedValue({ status: RestoreApplyStatus.DAMAGED_ARCHIVE }),
+        chooseArchive: vi.fn().mockResolvedValue({ filePath: "/tmp/damaged-backup.zip", status: RestoreChooseStatus.SELECTED }),
+        inspect: vi.fn().mockResolvedValue({
+          plan: {
+            archiveCreatedAt: "2026-11-05T12:00:00.000Z",
+            conflictingNotesCount: 0,
+            currentNotesCount: 1,
+            defaultNotesMode: RestoreNotesMode.REPLACE_CURRENT,
+            defaultSettingsMode: RestoreSettingsMode.RESTORE_BACKUP,
+            hasBackupPreferences: true,
+            hasMainWindowState: false,
+            hasNotesConflict: true,
+            hasPreferencesConflict: true,
+            identicalNotesCount: 0,
+            incomingNotesCount: 1,
+            preferencesCanBeRestored: true,
+            requiresCurrentPassword: false,
+            requiresNotesModeSelection: true,
+            requiresSettingsModeSelection: true
+          },
+          status: RestoreInspectStatus.READY
+        })
+      }
+    });
+
+    render(<Backups appSettings={defaultAppSettings} theme={SystemTheme.LIGHT} />);
+
+    await user.click(await screen.findByRole("button", { name: "Restore backup…" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Restore backup…" })).getByRole("button", { name: "Restore backup…" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Restore backup…" })).getByRole("button", { name: "Restore backup…" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This backup is damaged or incomplete and cannot be restored.");
+    expect(desktopApi.appWindow.restart).not.toHaveBeenCalled();
   });
 
   it("saves a copy of an existing backup", async () => {
