@@ -17,7 +17,7 @@ import { AppView } from "../../App";
 import Home from "./pages/Home";
 import WelcomeScreen from "./pages/WelcomeScreen";
 import { SystemTheme } from "../../theme/SystemTheme";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { NoteType } from "../../types/NoteType";
 import { NoteAccessStatus } from "../../types/NoteAccessStatus";
@@ -264,7 +264,7 @@ function MainWindow(props: MainWindowProps) {
     });
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const offMenuNewNote = window.api.menu.onMenuNewNote(handleAddNote);
     const offMenuSetNoteLayout = window.api.menu.onMenuSetNoteLayout(handleNoteLayoutChange);
     const offMenuSetNoteSortOrder = window.api.menu.onMenuSetNoteSortOrder(handleNoteSortOrderChange);
