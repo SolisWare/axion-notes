@@ -86,13 +86,21 @@ test.describe("View menu", () => {
 });
 
 async function clickViewMenuItem(desktopApp: TestElectronApp, menuItemId: string): Promise<void> {
-  await desktopApp.app.evaluate(({ Menu }, id) => {
+  await desktopApp.app.evaluate(({ BrowserWindow, Menu }, id) => {
     const menuItem = Menu.getApplicationMenu()?.getMenuItemById(id);
+    const mainWindow = BrowserWindow.getAllWindows().find((window) =>
+      !window.isDestroyed() && window.webContents.getURL().includes("#/main")
+    );
 
     if (!menuItem) {
       throw new Error(`Could not find the ${id} View menu item.`);
     }
 
+    if (!mainWindow) {
+      throw new Error("Could not find the main Axion Notes window.");
+    }
+
+    mainWindow.focus();
     menuItem.click(undefined as never, undefined as never, undefined as never);
   }, menuItemId);
 }
