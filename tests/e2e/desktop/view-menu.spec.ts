@@ -7,6 +7,7 @@
  * @author Michael Polowczuk
  */
 import { expect, test } from "@playwright/test";
+import { NoteLayoutPreference } from "../../../src/settings/NoteLayoutPreference";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
 
 test.describe("View menu", () => {
@@ -64,9 +65,20 @@ test.describe("View menu", () => {
         return (await window.api.storage.getNotes()).find((note) => note.id === "folded-list-note")?.isFolded;
       });
     }).toBe(true);
+    await desktopApp.page.evaluate(async (noteLayout) => {
+      const settings = await window.api.settings.getSettings();
+
+      if (!settings) {
+        throw new Error("Could not load app settings.");
+      }
+
+      window.api.settings.setSettings({ ...settings, noteLayout });
+    }, NoteLayoutPreference.LIST);
+    await expect.poll(async () => {
+      return desktopApp!.page.evaluate(async () => (await window.api.settings.getSettings())?.noteLayout);
+    }).toBe(NoteLayoutPreference.LIST);
     await desktopApp.page.reload();
 
-    await clickViewMenuItem(desktopApp, "listView");
     const foldedNoteContent = desktopApp.page.getByText("Folded list note content");
     await expect(foldedNoteContent).toBeVisible();
     const unfoldButton = desktopApp.page.getByTestId("note-list-unfold-button");
