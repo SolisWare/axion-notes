@@ -5,7 +5,7 @@
  * See the LICENSE.txt file in the project root directory for details.
  */
 import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,14 @@ import { installDesktopApiMock } from "../../../utils/electron/createDesktopApiM
 const translate = vi.fn((key: string) => ({
   format: "Format",
   "formatting.bold": "Bold",
+  duplicate: "Duplicate",
+  hideTitle: "Hide title",
+  moveNoteToBottom: "Move note to bottom",
+  moveNoteToTop: "Move note to top",
+  note: "Note",
+  noteColor: "Note color",
+  "noteColors.green": "Green",
+  "noteColors.yellow": "Yellow",
   title: "Title",
   typeHere: "Type here"
 })[key] ?? key);
@@ -64,6 +72,42 @@ describe("Note integration", () => {
     });
     expect(editor.querySelector("strong")).toHaveTextContent("Integration note");
   });
+
+  it("routes context-menu actions through the Note callbacks and saves a selected colour", async () => {
+    const user = userEvent.setup();
+    const handleDuplicateNote = vi.fn();
+    const handleMoveNoteToBottom = vi.fn();
+    const handleMoveNoteToTop = vi.fn();
+    const handleNoteSave = vi.fn();
+    const { container } = renderNote({
+      handleDuplicateNote,
+      handleMoveNoteToBottom,
+      handleMoveNoteToTop,
+      handleNoteSave
+    });
+    const noteElement = container.querySelector("[data-note-copy-source]");
+
+    if (!noteElement) {
+      throw new Error("Could not find the rendered note.");
+    }
+
+    handleNoteSave.mockClear();
+    await openNoteContextMenu(noteElement);
+    await user.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+    expect(handleDuplicateNote).toHaveBeenCalledWith(expect.objectContaining({ id: "note-1" }));
+
+    await openNoteContextMenu(noteElement);
+    await user.click(screen.getByRole("menuitem", { name: "Move note to top" }));
+    expect(handleMoveNoteToTop).toHaveBeenCalledWith("note-1");
+
+    await openNoteContextMenu(noteElement);
+    await user.click(screen.getByRole("menuitem", { name: "Move note to bottom" }));
+    expect(handleMoveNoteToBottom).toHaveBeenCalledWith("note-1");
+
+    await openNoteContextMenu(noteElement);
+    await user.click(screen.getByRole("radio", { name: "Green" }));
+    expect(handleNoteSave).toHaveBeenLastCalledWith(expect.objectContaining({ bgcolor: NoteColorKey.GREEN, id: "note-1" }));
+  });
 });
 
 function renderNote(props: Partial<ComponentProps<typeof Note>> = {}) {
@@ -89,6 +133,12 @@ function renderNote(props: Partial<ComponentProps<typeof Note>> = {}) {
       {...props}
     />
   );
+}
+
+async function openNoteContextMenu(noteElement: Element): Promise<void> {
+  await act(async () => {
+    fireEvent.contextMenu(noteElement, { clientX: 100, clientY: 100 });
+  });
 }
 
 function createNote(overrides: Partial<NoteType> = {}): NoteType {

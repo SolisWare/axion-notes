@@ -44,6 +44,52 @@ test.describe("Web note window dialog", () => {
     await expect(page.getByPlaceholder("Title")).toHaveValue(noteTitle);
     await expect(page.locator(".ProseMirror")).toHaveText(updatedContent);
   });
+
+  test("reorders and recolours notes through the context menu", async ({ page }) => {
+    const firstTitle = "First context note";
+    const secondTitle = "Second context note";
+
+    await openNotesView(page);
+    await page.getByRole("button", { name: "New note" }).click();
+    await page.getByPlaceholder("Title").fill(firstTitle);
+    await expect.poll(() => page.evaluate(async () => {
+      return (await window.api.storage.getNotes()).map((note) => note.title);
+    })).toContain(firstTitle);
+    await page.getByRole("button", { name: "New note" }).click();
+    await page.getByPlaceholder("Title").first().fill(secondTitle);
+
+    const titles = page.getByPlaceholder("Title");
+    await expect.poll(() => page.evaluate(async () => {
+      return (await window.api.storage.getNotes()).map((note) => note.title);
+    })).toEqual(expect.arrayContaining([firstTitle, secondTitle]));
+    const secondNoteId = await page.evaluate(async (title) => {
+      return (await window.api.storage.getNotes()).find((note) => note.title === title)?.id;
+    }, secondTitle);
+
+    if (!secondNoteId) {
+      throw new Error("Could not identify the second note in storage.");
+    }
+
+    const secondNote = titles.first().locator("xpath=ancestor::div[contains(@class, 'MuiPaper-root')]");
+    await secondNote.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Move to bottom" }).click();
+
+    await expect.poll(() => titles.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value).filter(Boolean)))
+      .toEqual([firstTitle, secondTitle]);
+
+    const movedNote = titles.nth(1).locator("xpath=ancestor::div[contains(@class, 'MuiPaper-root')]");
+    await movedNote.click({ button: "right" });
+    await page.getByRole("radio", { name: "Green" }).click();
+
+    await expect.poll(() => page.evaluate(async (noteId) => {
+      const notes = await window.api.storage.getNotes();
+      return notes.find((note) => note.id === noteId)?.bgcolor;
+    }, secondNoteId)).toBe("green");
+    await page.reload();
+    await expect.poll(() => page.getByPlaceholder("Title").evaluateAll((inputs) => {
+      return inputs.map((input) => (input as HTMLInputElement).value).filter(Boolean);
+    })).toEqual([firstTitle, secondTitle]);
+  });
 });
 
 async function openNotesView(page: Page): Promise<void> {

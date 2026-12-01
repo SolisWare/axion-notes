@@ -37,9 +37,20 @@ vi.mock("react-i18next", () => ({
       unfoldNote: "Unfold note",
       showTitle: "Show title",
       "formatting.bold": "Bold",
+      "formatting.bulletList": "Bullet list",
+      "formatting.checklist": "Checklist",
       "formatting.clearFormatting": "Clear formatting",
+      "formatting.dashedList": "Dashed list",
       "formatting.font": "Font",
-      "formatting.fontSize": "Font size"
+      "formatting.fontSize": "Font size",
+      "formatting.highlight": "Highlight",
+      "formatting.inlineCode": "Inline code",
+      "formatting.italic": "Italic",
+      "formatting.numberedList": "Numbered list",
+      "formatting.strikethrough": "Strikethrough",
+      "formatting.subscript": "Subscript",
+      "formatting.superscript": "Superscript",
+      "formatting.underline": "Underline"
     })[key] ?? key
   })
 }));
@@ -190,6 +201,36 @@ describe("NoteContextMenu", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Clear formatting" }));
     expect(onFormatAction).toHaveBeenCalledWith(RichTextFormatCommand.CLEAR_FORMATTING);
+  });
+
+  it("routes every direct rich-text formatting command from the submenu", () => {
+    const onFormatAction = vi.fn();
+    renderContextMenu({
+      formatState: { ...getInactiveRichTextFormatState(), canFormat: true },
+      onFormatAction
+    });
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Format" }));
+
+    const commands = [
+      ["Bold", RichTextFormatCommand.BOLD],
+      ["Italic", RichTextFormatCommand.ITALIC],
+      ["Underline", RichTextFormatCommand.UNDERLINE],
+      ["Strikethrough", RichTextFormatCommand.STRIKETHROUGH],
+      ["Highlight", RichTextFormatCommand.HIGHLIGHT],
+      ["Inline code", RichTextFormatCommand.INLINE_CODE],
+      ["Superscript", RichTextFormatCommand.SUPERSCRIPT],
+      ["Subscript", RichTextFormatCommand.SUBSCRIPT],
+      ["Bullet list", RichTextFormatCommand.BULLET_LIST],
+      ["Dashed list", RichTextFormatCommand.DASHED_LIST],
+      ["Numbered list", RichTextFormatCommand.NUMBERED_LIST],
+      ["Checklist", RichTextFormatCommand.CHECKLIST]
+    ] as const;
+
+    commands.forEach(([label, command]) => {
+      fireEvent.click(screen.getByRole("menuitem", { name: label }));
+      expect(onFormatAction).toHaveBeenCalledWith(command);
+    });
   });
 
   it("keeps formatting disabled until both state and an action handler are available", () => {
