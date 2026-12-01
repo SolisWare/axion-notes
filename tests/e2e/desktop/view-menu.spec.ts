@@ -59,12 +59,19 @@ test.describe("View menu", () => {
         title: "Folded list note"
       });
     });
+    await expect.poll(async () => {
+      return desktopApp!.page.evaluate(async () => {
+        return (await window.api.storage.getNotes()).find((note) => note.id === "folded-list-note")?.isFolded;
+      });
+    }).toBe(true);
     await desktopApp.page.reload();
 
     await clickViewMenuItem(desktopApp, "listView");
     const foldedNoteContent = desktopApp.page.getByText("Folded list note content");
     await expect(foldedNoteContent).toBeVisible();
-    await desktopApp.page.getByTestId("note-list-unfold-button").click();
+    const unfoldButton = desktopApp.page.getByTestId("note-list-unfold-button");
+    await expect(unfoldButton).toBeVisible();
+    await unfoldButton.click();
 
     await expect(desktopApp.page.getByPlaceholder("Title")).toHaveValue("Folded list note");
     await expect.poll(async () => {
