@@ -179,7 +179,7 @@ The preferred direction is:
 - React tests: Vitest with Testing Library
 - Electron service tests: Vitest running main-process modules directly where possible
 - desktop E2E tests: Playwright with Electron support
-- web E2E tests: Playwright
+- web E2E tests: Playwright on Chromium, Firefox, and WebKit
 - release checks: selected Playwright and integration tests
 
 Vitest coverage uses the V8 provider and reports against the application and Electron source. It does not include Playwright E2E coverage.
@@ -200,6 +200,8 @@ npm run test:e2e:web
 ```
 
 `npm run test:coverage` runs the unit and integration suites, prints a terminal summary, and writes HTML and LCOV reports to `test-results/coverage/`. Open `test-results/coverage/index.html` to browse the HTML report. It deliberately excludes the separately scheduled fuzz suite.
+
+`npm run test:e2e:web` runs each web E2E test on Chromium, Firefox, and WebKit. CI runs those browser projects independently so a failure identifies the affected browser. WebKit provides engine-level Safari coverage; it is not the macOS Safari application itself.
 
 The suites are allowed to pass when empty while the framework is being introduced.
 

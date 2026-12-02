@@ -23,10 +23,27 @@ export default defineConfig({
       workers: 1
     },
     {
-      name: "web",
+      name: "web-chromium",
       testDir: "./tests/e2e/web",
       use: {
-        baseURL: "http://127.0.0.1:3000"
+        baseURL: "http://127.0.0.1:3000",
+        browserName: "chromium"
+      }
+    },
+    {
+      name: "web-firefox",
+      testDir: "./tests/e2e/web",
+      use: {
+        baseURL: "http://127.0.0.1:3000",
+        browserName: "firefox"
+      }
+    },
+    {
+      name: "web-webkit",
+      testDir: "./tests/e2e/web",
+      use: {
+        baseURL: "http://127.0.0.1:3000",
+        browserName: "webkit"
       }
     }
   ],

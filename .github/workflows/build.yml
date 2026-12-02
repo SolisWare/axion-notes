@@ -108,7 +108,18 @@ jobs:
 
   test-e2e-web:
     needs: build
+    name: Web E2E (${{ matrix.browser_label }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            browser_label: Chromium
+          - browser: firefox
+            browser_label: Firefox
+          - browser: webkit
+            browser_label: WebKit
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -123,17 +134,18 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      - name: Run web E2E tests
-        run: npm run test:e2e:web -- --reporter=list,json
+      - name: Run web E2E tests on ${{ matrix.browser_label }}
+        run: ./node_modules/.bin/playwright test --project=web-${{ matrix.browser }} --pass-with-no-tests --reporter=list,json
         env:
+          AXION_NOTES_E2E_START_WEB_SERVER: 1
           CI: false
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-web-report.json
 
       - name: Write web E2E summary
         if: always()
-        run: node tests/utils/e2e/writePlaywrightSummary.cjs playwright-web-report.json "Playwright Web E2E Test Report"
+        run: node tests/utils/e2e/writePlaywrightSummary.cjs playwright-web-report.json "Playwright Web E2E (${{ matrix.browser_label }}) Test Report"
 
   test-e2e-desktop:
     needs: build
