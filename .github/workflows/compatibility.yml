@@ -1,0 +1,71 @@
+# Copyright (c) 2026 SolisWare.
+#
+# All rights reserved. Licensed under the MIT license.
+# See the LICENSE.txt file in the project root directory for details.
+name: Axion Notes Compatibility Workflow
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  push:
+    tags:
+      - "release-tag/*"
+  workflow_dispatch: {}
+
+jobs:
+  test-e2e-desktop:
+    name: Desktop compatibility E2E (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS Sequoia 15 (Apple Silicon)
+            runner: macos-15
+          - platform: macOS Sequoia 15 (Intel)
+            runner: macos-15-intel
+          - platform: macOS Tahoe 26 (Apple Silicon)
+            runner: macos-26
+          - platform: macOS Tahoe 26 (Intel)
+            runner: macos-26-intel
+          - platform: Windows Server 2022
+            runner: windows-2022
+          - platform: Windows Server 2025
+            runner: windows-2025
+          - platform: Windows 11 (ARM64)
+            runner: windows-11-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          CI: false
+
+      - name: Run desktop E2E tests on macOS
+        if: runner.os == 'macOS'
+        run: ./node_modules/.bin/playwright test --project=desktop --pass-with-no-tests --reporter=list,json
+        shell: bash
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-compatibility-report.json
+
+      - name: Run desktop E2E tests on Windows
+        if: runner.os == 'Windows'
+        run: .\node_modules\.bin\playwright.cmd test --project=desktop --pass-with-no-tests --reporter=list,json
+        shell: pwsh
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-compatibility-report.json
+
+      - name: Write desktop compatibility summary
+        if: always()
+        run: node tests/utils/e2e/writePlaywrightSummary.cjs playwright-compatibility-report.json "Playwright Desktop Compatibility E2E Test Report (${{ matrix.platform }})"

@@ -203,6 +203,8 @@ npm run test:e2e:web
 
 `npm run test:e2e:web` runs each web E2E test on Chromium, Firefox, and WebKit. CI runs those browser projects independently so a failure identifies the affected browser. WebKit provides engine-level Safari coverage; it is not the macOS Safari application itself.
 
+The scheduled compatibility workflow runs desktop E2E tests daily at 3 AM UTC and for release tags. Its matrix covers macOS Sequoia 15 and Tahoe 26 on both Apple Silicon and Intel, Windows Server 2022 and 2025, and Windows 11 on ARM64. GitHub-hosted runners do not provide Windows 8.1, Windows 10, or Windows 11 x64 desktop images; those require separate self-hosted or cloud-VM certification when they are part of the support policy.
+
 The suites are allowed to pass when empty while the framework is being introduced.
 
 ## Release confidence
