@@ -15,6 +15,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Added local plaintext backup archives for notes, app preferences, and main-window layout, with export-copy and deletion controls
 - Added backup restore with archive validation, note replacement or merge choices, and optional preference restoration
 - Added automatic recovery checkpoints before desktop backup restores, with a one-click option to return to the prior notes, preferences, and window layout
+- Added a desktop Data & Storage action to open the shared Axion Notes data folder in the system file explorer
 - Added an Appearance setting to disable drag-and-drop note sorting while preserving note layout
 - Added configurable automatic clearing of copied note text, with safe clipboard clearing when the desktop app quits
 - Added an option to clear Axion Notes text from the clipboard when the application locks while preserving newer clipboard content
