@@ -20,6 +20,8 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Added an option to clear Axion Notes text from the clipboard when the application locks while preserving newer clipboard content
 - Added Vitest V8 coverage reports for unit and integration tests
 - Expanded automated test coverage across the app, desktop, encrypted storage, and security flows
+- Added scheduled and release-triggered desktop E2E compatibility coverage across supported macOS and Windows GitHub-hosted runners
+- Expanded web E2E coverage across Chromium, Firefox, and WebKit
 
 ### Changed
 - Migrated the web build and development tooling from Create React App to Vite
@@ -43,6 +45,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Fixed Delete All in the web app so orphaned note records are removed even when the saved note index is incomplete or corrupt
 - Fixed rapid plaintext note edits, reordering, and deletion so their disk writes cannot complete out of order
 - Removed note-loading debug logs and the Electron development security warning by defining a restrictive renderer content security policy
+- Fixed native desktop menu commands that could be lost while the main window was initializing
 
 ### Security
 - Reduced reported dependency vulnerabilities through ongoing dependency maintenance
