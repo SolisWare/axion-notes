@@ -215,6 +215,7 @@ app.on("ready", async () => {
   const splashWindow = createSplashWindow();
 
   registerIpcHandlers({
+    appDir,
     appBackupDir,
     backupArchiveService,
     backupArchiveReader,

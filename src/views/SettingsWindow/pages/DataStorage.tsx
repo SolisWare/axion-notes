@@ -15,6 +15,7 @@ function DataStorage() {
   const [backupLocation, setBackupFolderLocation] = useState("");
   const [passwordEncryptionDataLocation, setSecurityFolderLocation] = useState("");
   const [settingsLocation, setSettingsFolderLocation] = useState("");
+  const [hasOpenDataFolderError, setHasOpenDataFolderError] = useState(false);
 
   useEffect(() => {
     window.api.storage.getNotesFolderLocation()
@@ -45,6 +46,14 @@ function DataStorage() {
         });
     }
   }, []);
+
+  const handleOpenDataFolder = async (): Promise<void> => {
+    setHasOpenDataFolderError(false);
+
+    if (!await window.api.storage.openAppDataFolder()) {
+      setHasOpenDataFolderError(true);
+    }
+  };
 
   return (
     <div className={styles.dataStoragePage}>
@@ -80,6 +89,16 @@ function DataStorage() {
           )}
         </div>
       </section>
+      {UserAgent.isElectron && (
+        <div className={styles.dataStorageAction}>
+          {hasOpenDataFolderError && (
+            <p className={styles.settingsSectionError} role="alert">{t("openDataFolderFailed")}</p>
+          )}
+          <button className={styles.settingsButton} type="button" onClick={handleOpenDataFolder}>
+            {t("openDataFolder")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

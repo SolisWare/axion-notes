@@ -34,6 +34,10 @@ test.describe("Settings window", () => {
 
       await expect(settingsPage.getByRole("heading", { level: 1, name: pageName })).toBeVisible();
       await expect(pageButton).toHaveAttribute("aria-current", "page");
+
+      if (pageName === "Data & storage") {
+        await expect(settingsPage.getByRole("button", { name: "Open data folder" })).toBeEnabled();
+      }
     }
 
     await expect(settingsPage.getByRole("button", { name: "About" })).toHaveCount(0);

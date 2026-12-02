@@ -86,6 +86,7 @@ export const channels = {
     getNotesWithAccessState: "storage.getNotesWithAccessState",
     getBackupFolderLocation: "storage.getBackupFolderLocation",
     getNotesFolderLocation: "storage.getNotesFolderLocation",
+    openAppDataFolder: "storage.openAppDataFolder",
     deleteNote: "storage.deleteNote",
     deleteAllNotes: "storage.deleteAllNotes",
     onNotesChange: "storage.onNotesChange"

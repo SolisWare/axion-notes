@@ -60,6 +60,15 @@ export const storageApi = {
     }
   },
 
+  openAppDataFolder: async (): Promise<boolean> => {
+    try {
+      return await receive<boolean>(channels.storage.openAppDataFolder);
+    } catch (err) {
+      console.error("Failed to open Axion Notes data folder:", (err as Error).message);
+      return false;
+    }
+  },
+
   deleteNote: (noteId: string) => {
     send(channels.storage.deleteNote, noteId);
   },

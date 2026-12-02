@@ -29,6 +29,7 @@ import { RestoreCheckpointService } from "../storage/RestoreCheckpointService";
 import { ClipboardPrivacyService } from "../security/ClipboardPrivacyService";
 
 type IpcHandlerOptions = {
+  appDir: string;
   appBackupDir: string;
   backupArchiveService: BackupArchiveService;
   clipboardPrivacyService: ClipboardPrivacyService;
@@ -89,6 +90,7 @@ export function registerIpcHandlers(options: IpcHandlerOptions): void {
   setStorageMigrationActive(options.noteService.getIsStorageMigrationInProgress());
   options.noteService.onStorageMigrationStateChange(setStorageMigrationActive);
   registerStorageIpc({
+    appDir: options.appDir,
     appBackupDir: options.appBackupDir,
     appDataDir: options.appDataDir,
     lockStateService: options.lockStateService,

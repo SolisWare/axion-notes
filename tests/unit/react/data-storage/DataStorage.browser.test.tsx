@@ -22,7 +22,8 @@ vi.mock("react-i18next", () => ({
       backupLocation: "Backup location",
       notesLocation: "Notes location",
       passwordEncryptionDataLocation: "Password encryption data location",
-      settingsLocation: "Settings location"
+      settingsLocation: "Settings location",
+      openDataFolder: "Open data folder"
     })[key] ?? key
   })
 }));
@@ -44,7 +45,9 @@ describe("DataStorage on web", () => {
     expect(await screen.findByText("Browser local storage")).toBeInTheDocument();
     expect(screen.queryByText("Backup location")).not.toBeInTheDocument();
     expect(screen.queryByText("Password encryption data location")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open data folder" })).not.toBeInTheDocument();
     expect(browserApi.storage.getBackupFolderLocation).not.toHaveBeenCalled();
+    expect(browserApi.storage.openAppDataFolder).not.toHaveBeenCalled();
     expect(browserApi.security.getSecurityFolderLocation).not.toHaveBeenCalled();
   });
 });

@@ -135,6 +135,7 @@ describe("preload APIs", () => {
     await storageApi.getNotesWithAccessState();
     await storageApi.getNotesFolderLocation();
     await storageApi.getBackupFolderLocation();
+    await storageApi.openAppDataFolder();
     await settingsApi.getSettings();
     await settingsApi.getSettingsFolderLocation();
 
@@ -147,8 +148,9 @@ describe("preload APIs", () => {
     expect(receive).toHaveBeenNthCalledWith(2, channels.storage.getNotesWithAccessState);
     expect(receive).toHaveBeenNthCalledWith(3, channels.storage.getNotesFolderLocation);
     expect(receive).toHaveBeenNthCalledWith(4, channels.storage.getBackupFolderLocation);
-    expect(receive).toHaveBeenNthCalledWith(5, channels.settings.getSettings);
-    expect(receive).toHaveBeenNthCalledWith(6, channels.settings.getSettingsFolderLocation);
+    expect(receive).toHaveBeenNthCalledWith(5, channels.storage.openAppDataFolder);
+    expect(receive).toHaveBeenNthCalledWith(6, channels.settings.getSettings);
+    expect(receive).toHaveBeenNthCalledWith(7, channels.settings.getSettingsFolderLocation);
   });
 
   it("returns safe read fallbacks when storage or settings IPC fails", async () => {
@@ -159,9 +161,10 @@ describe("preload APIs", () => {
     await expect(storageApi.getNotesWithAccessState()).resolves.toEqual({ status: "available", notes: [] });
     await expect(storageApi.getNotesFolderLocation()).resolves.toBe("");
     await expect(storageApi.getBackupFolderLocation()).resolves.toBe("");
+    await expect(storageApi.openAppDataFolder()).resolves.toBe(false);
     await expect(settingsApi.getSettings()).resolves.toBeUndefined();
     await expect(settingsApi.getSettingsFolderLocation()).resolves.toBe("");
-    expect(error).toHaveBeenCalledTimes(6);
+    expect(error).toHaveBeenCalledTimes(7);
   });
 
   it("subscribes, forwards payloads, and unsubscribes from native events", async () => {

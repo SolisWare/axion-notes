@@ -34,6 +34,20 @@
   color: var(--settings-nav-text);
 }
 
+.dataStorageAction {
+  width: 100%;
+  max-width: 510px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.dataStorageAction .settingsSectionError {
+  margin: 0 auto 0 0;
+}
+
 .backupsPage {
   min-height: 100%;
   box-sizing: border-box;

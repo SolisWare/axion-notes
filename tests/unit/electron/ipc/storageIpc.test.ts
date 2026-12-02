@@ -12,15 +12,19 @@ import { registerStorageIpc } from "../../../../electron/ipc/storageIpc";
 import { LockStateService } from "../../../../electron/security/LockStateService";
 import { NoteService } from "../../../../electron/storage/NoteService";
 
-const { getAllWindows, handlers, listeners } = vi.hoisted(() => ({
+const { getAllWindows, handlers, listeners, openPath } = vi.hoisted(() => ({
   getAllWindows: vi.fn(),
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
-  listeners: new Map<string, (...args: unknown[]) => unknown>()
+  listeners: new Map<string, (...args: unknown[]) => unknown>(),
+  openPath: vi.fn()
 }));
 
 vi.mock("electron", () => ({
   BrowserWindow: {
     getAllWindows
+  },
+  shell: {
+    openPath
   },
   ipcMain: {
     handle: vi.fn((channel: string, handler: (...args: unknown[]) => unknown) => handlers.set(channel, handler)),
@@ -31,6 +35,7 @@ vi.mock("electron", () => ({
 beforeEach(() => {
   getAllWindows.mockReset();
   getAllWindows.mockReturnValue([]);
+  openPath.mockReset();
   handlers.clear();
   listeners.clear();
   vi.restoreAllMocks();
@@ -50,8 +55,9 @@ describe("storage IPC lock boundary", () => {
       deleteAllNotes: vi.fn()
     };
     registerStorageIpc({
-    appBackupDir: "/private/backup",
-    appDataDir: "/private/notes",
+      appDir: "/private/axion-notes",
+      appBackupDir: "/private/backup",
+      appDataDir: "/private/notes",
       lockStateService: lockStateService as unknown as LockStateService,
       noteService: noteService as unknown as NoteService
     });
@@ -63,6 +69,7 @@ describe("storage IPC lock boundary", () => {
     });
     await expect(invoke(channels.storage.getNotesFolderLocation, createEvent())).resolves.toBe("");
     await expect(invoke(channels.storage.getBackupFolderLocation, createEvent())).resolves.toBe("");
+    await expect(invoke(channels.storage.openAppDataFolder, createEvent())).resolves.toBe(false);
 
     emit(channels.storage.setNote, createEvent(), note);
     emit(channels.storage.setNoteOrder, createEvent(), [note.id]);
@@ -74,6 +81,7 @@ describe("storage IPC lock boundary", () => {
     expect(noteService.setNoteOrder).not.toHaveBeenCalled();
     expect(noteService.deleteNote).not.toHaveBeenCalled();
     expect(noteService.deleteAllNotes).not.toHaveBeenCalled();
+    expect(openPath).not.toHaveBeenCalled();
   });
 
   it("returns the managed backup folder while unlocked", async () => {
@@ -88,6 +96,7 @@ describe("storage IPC lock boundary", () => {
       deleteAllNotes: vi.fn()
     };
     registerStorageIpc({
+      appDir: "/private/axion-notes",
       appBackupDir: "/private/backup",
       appDataDir: "/private/notes",
       lockStateService: lockStateService as unknown as LockStateService,
@@ -95,6 +104,33 @@ describe("storage IPC lock boundary", () => {
     });
 
     await expect(invoke(channels.storage.getBackupFolderLocation, createEvent())).resolves.toBe("/private/backup");
+  });
+
+  it("opens only the managed app data directory while unlocked", async () => {
+    const lockStateService = {
+      getIsLocked: vi.fn(() => false)
+    };
+    const noteService = {
+      getNotes: vi.fn(async () => []),
+      setNote: vi.fn(),
+      setNoteOrder: vi.fn(),
+      deleteNote: vi.fn(),
+      deleteAllNotes: vi.fn()
+    };
+    registerStorageIpc({
+      appDir: "/private/axion-notes",
+      appBackupDir: "/private/backup",
+      appDataDir: "/private/notes",
+      lockStateService: lockStateService as unknown as LockStateService,
+      noteService: noteService as unknown as NoteService
+    });
+
+    openPath.mockResolvedValueOnce("").mockResolvedValueOnce("could not open folder");
+
+    await expect(invoke(channels.storage.openAppDataFolder, createEvent())).resolves.toBe(true);
+    await expect(invoke(channels.storage.openAppDataFolder, createEvent())).resolves.toBe(false);
+    expect(openPath).toHaveBeenNthCalledWith(1, "/private/axion-notes");
+    expect(openPath).toHaveBeenNthCalledWith(2, "/private/axion-notes");
   });
 
   it("reads and mutates notes while unlocked, broadcasting every change to open windows", async () => {
@@ -110,6 +146,7 @@ describe("storage IPC lock boundary", () => {
       setNoteOrder: vi.fn()
     };
     registerStorageIpc({
+      appDir: "/private/axion-notes",
       appBackupDir: "/private/backup",
       appDataDir: "/private/notes",
       lockStateService: { getIsLocked: vi.fn(() => false) } as unknown as LockStateService,

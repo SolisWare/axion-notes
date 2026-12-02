@@ -64,6 +64,7 @@ export interface IElectronAPI {
     getNotesWithAccessState: () => Promise<NotesWithAccessState>;
     getBackupFolderLocation: () => Promise<string>;
     getNotesFolderLocation: () => Promise<string>;
+    openAppDataFolder: () => Promise<boolean>;
     setNote: (note: NoteType) => void;
     setNoteOrder: (noteIds: string[]) => void;
     deleteNote: (noteId: string) => void;

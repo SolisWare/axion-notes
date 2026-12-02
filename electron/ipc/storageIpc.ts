@@ -4,7 +4,7 @@
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { BrowserWindow, ipcMain } from "electron";
+import { BrowserWindow, ipcMain, shell } from "electron";
 import { NoteAccessStatus } from "../../src/types/NoteAccessStatus";
 import { NoteType } from "../../src/types/NoteType";
 import { NotesChangeEvent } from "../../src/types/NotesChangeEvent";
@@ -15,6 +15,7 @@ import { NoteService } from "../storage/NoteService";
 import { protectedHandle, protectedOn } from "./protectedIpc";
 
 type StorageIpcOptions = {
+  appDir: string;
   appBackupDir: string;
   appDataDir: string;
   lockStateService: LockStateService;
@@ -68,6 +69,10 @@ export function registerStorageIpc(options: StorageIpcOptions): void {
 
   protectedHandle<string, []>(channels.storage.getBackupFolderLocation, { ...options, fallback: "" }, () => {
     return options.appBackupDir;
+  });
+
+  protectedHandle<boolean, []>(channels.storage.openAppDataFolder, { ...options, fallback: false }, async () => {
+    return (await shell.openPath(options.appDir)) === "";
   });
 
   protectedOn<[string]>(channels.storage.deleteNote, options, (_, noteId) => {

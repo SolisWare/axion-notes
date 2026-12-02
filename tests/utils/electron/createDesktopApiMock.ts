@@ -55,6 +55,7 @@ export function createDesktopApiMock(overrides: DesktopApiMockOverrides = {}): I
       }),
       getBackupFolderLocation: vi.fn().mockResolvedValue(""),
       getNotesFolderLocation: vi.fn().mockResolvedValue(""),
+      openAppDataFolder: vi.fn().mockResolvedValue(true),
       setNote: vi.fn(),
       setNoteOrder: vi.fn(),
       deleteNote: vi.fn(),

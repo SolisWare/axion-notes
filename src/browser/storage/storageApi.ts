@@ -85,6 +85,10 @@ export const storageApi = {
     return "";
   },
 
+  openAppDataFolder: async (): Promise<boolean> => {
+    return false;
+  },
+
   deleteNote: (noteId: string) => {
     try {
       deleteNote(noteId);

@@ -409,6 +409,8 @@
   "notesResortedBy": "Notes re-sorted by {{sortOrder}}",
   "notTheNotesYouAreLookingFor": "Nothing to see here. These are not the notes you are looking for.",
   "offlineOnly": "Your notes are stored offline on this device only.",
+  "openDataFolder": "Open data folder",
+  "openDataFolderFailed": "Couldn't open the Axion Notes data folder.",
   "openInNewWindow": "Open in new window",
   "passwordEncryptionDataLocation": "Password and encryption data location",
   "passwordMinLength": "Password must be at least {{minLength}} characters.",
