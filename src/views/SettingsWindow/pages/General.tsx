@@ -35,6 +35,7 @@ type FittedSelectProps = {
 
 function General(props: GeneralProps) {
   const { i18n, t } = useTranslation();
+  const currentLanguage = i18n?.language;
   const dateTimeControlsRef = useRef<HTMLDivElement | null>(null);
   const timeFormatRadioGroupRef = useRef<HTMLFieldSetElement | null>(null);
   const [isTimeFormatStacked, setIsTimeFormatStacked] = useState(false);
@@ -110,7 +111,7 @@ function General(props: GeneralProps) {
       resizeObserver?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [i18n.language]);
+  }, [currentLanguage]);
 
   function handleKeepNotesOnTopChange(event: ChangeEvent<HTMLInputElement>) {
     props.onAppSettingsChange({
