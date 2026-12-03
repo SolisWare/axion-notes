@@ -28,7 +28,7 @@
       "name": "Debug Web App",
       "type": "msedge",
       "request": "launch",
-      "url": "http://localhost:3000",
+      "url": "http://127.0.0.1:3000",
       "webRoot": "${workspaceFolder}/src",
       "preLaunchTask": "Start Web Dev Server",
       "userDataDir": true,
