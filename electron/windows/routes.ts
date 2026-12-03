@@ -8,8 +8,10 @@ import { LoadFileOptions } from "electron";
 import * as path from "path";
 import { ElectronWindowId } from "../../src/types/ElectronWindowId";
 
+export const DEV_SERVER_ORIGIN = "http://127.0.0.1:3000";
+
 export const dev = (windowId: ElectronWindowId, routePath = ""): string => {
-  return `http://127.0.0.1:3000/#/${windowId}${routePath}`;
+  return `${DEV_SERVER_ORIGIN}/#/${windowId}${routePath}`;
 };
 
 export const production = (windowId: ElectronWindowId, routePath = ""): [string, LoadFileOptions] => {

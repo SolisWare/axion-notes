@@ -9,8 +9,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { isDev } from "../utils/isDev";
 import { getDevToolsWebPreferences } from "../utils/devTools";
+import { DEV_SERVER_ORIGIN } from "./routes";
 
-const DEV_SERVER_ORIGIN = "http://localhost:3000";
 const NAVIGATION_RESTORE_DELAY_MS = 50;
 const SAFE_EXTERNAL_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
 

@@ -9,6 +9,8 @@ import { pathToFileURL } from "node:url";
 import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAppIndexFilePath, getAppWindowWebPreferences, registerWindowNavigationGuards } from "../../../../electron/windows/windowSecurity";
+import { dev } from "../../../../electron/windows/routes";
+import { ElectronWindowId } from "../../../../src/types/ElectronWindowId";
 
 const mocks = vi.hoisted(() => ({
   devToolsPreferences: { devTools: false },
@@ -160,20 +162,20 @@ describe("windowSecurity", () => {
     expect(warning).toHaveBeenCalledWith("Failed to restore the previous app navigation:", expect.any(Error));
   });
 
-  it("allows the configured development-server origin but not other local origins", () => {
+  it("allows the route generator's development-server origin but not other local origins", () => {
     mocks.isDev = true;
     const window = createWindow();
     registerWindowNavigationGuards(window);
     const willNavigate = getWillNavigateHandler(window);
 
     const developmentNavigation = createNavigationEvent();
-    willNavigate(developmentNavigation, "http://localhost:3000/#/main");
+    willNavigate(developmentNavigation, dev(ElectronWindowId.MAIN));
     expect(developmentNavigation.preventDefault).not.toHaveBeenCalled();
 
     const otherLocalNavigation = createNavigationEvent();
-    willNavigate(otherLocalNavigation, "http://localhost:3001/#/main");
+    willNavigate(otherLocalNavigation, "http://localhost:3000/#/main");
     expect(otherLocalNavigation.preventDefault).toHaveBeenCalledOnce();
-    expect(mocks.openExternal).toHaveBeenCalledWith("http://localhost:3001/#/main");
+    expect(mocks.openExternal).toHaveBeenCalledWith("http://localhost:3000/#/main");
   });
 
   it("does not fail navigation handling when opening a safe external URL is rejected", async () => {
