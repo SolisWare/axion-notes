@@ -20,6 +20,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Added configurable automatic clearing of copied note text, with safe clipboard clearing when the desktop app quits
 - Added an option to clear Axion Notes text from the clipboard when the application locks while preserving newer clipboard content
 - Added Swedish translation, contributed by Weblate user @yeagersthlm2
+- Added Vietnamese translation, contributed by GitHub user @khac88
 - Added Vitest V8 coverage reports for unit and integration tests
 - Expanded automated test coverage across the app, desktop, encrypted storage, and security flows
 - Added scheduled and release-triggered desktop E2E compatibility coverage across supported macOS and Windows GitHub-hosted runners
