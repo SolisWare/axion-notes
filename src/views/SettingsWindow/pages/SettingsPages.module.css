@@ -375,24 +375,29 @@
 }
 
 .dateTimeControls {
-  --date-time-control-inset: 4px;
-
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  flex: 1 1 230px;
+  align-items: flex-end;
+  min-width: 0;
   gap: 10px;
 }
 
 .dateTimeControls .settingsSelect {
-  align-self: flex-start;
+  align-self: flex-end;
 }
 
 .timeFormatRadioGroup {
+  width: 230px;
+  max-width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 18px;
+  row-gap: 8px;
   box-sizing: border-box;
-  margin: 0 0 0 var(--date-time-control-inset);
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -425,8 +430,17 @@
   color: var(--settings-nav-hover-text);
 }
 
+.timeFormatRadioGroupStacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .dateTimeFormatPreview {
-  margin-left: var(--date-time-control-inset);
+  width: 230px;
+  max-width: 100%;
+  align-self: flex-end;
+  margin: 0;
   color: var(--settings-section-text);
   font-size: 12px;
   font-weight: 400;

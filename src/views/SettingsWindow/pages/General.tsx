@@ -35,6 +35,9 @@ type FittedSelectProps = {
 
 function General(props: GeneralProps) {
   const { i18n, t } = useTranslation();
+  const dateTimeControlsRef = useRef<HTMLDivElement | null>(null);
+  const timeFormatRadioGroupRef = useRef<HTMLFieldSetElement | null>(null);
+  const [isTimeFormatStacked, setIsTimeFormatStacked] = useState(false);
   const currentYear = new Date().getFullYear();
   const dateFormatSampleDate = new Date(currentYear, 5, 20);
   const dateTimeFormatPreview = new Date();
@@ -77,6 +80,37 @@ function General(props: GeneralProps) {
   const selectedNoteSortLabel = isResortNotesDisabled
     ? customNoteSortLabel
     : noteSortOptions.find((option) => option.value === props.appSettings.notesSortOrder)?.label ?? "";
+
+  useLayoutEffect(() => {
+    const dateTimeControls = dateTimeControlsRef.current;
+    const timeFormatRadioGroup = timeFormatRadioGroupRef.current;
+
+    if (!dateTimeControls || !timeFormatRadioGroup) {
+      return;
+    }
+
+    const measure = () => {
+      const radioOptionWidths = Array.from(timeFormatRadioGroup.children)
+        .reduce((totalWidth, option) => totalWidth + option.getBoundingClientRect().width, 0);
+      const radioOptionGap = parseFloat(window.getComputedStyle(timeFormatRadioGroup).columnGap) || 0;
+      const requiredWidth = radioOptionWidths + radioOptionGap;
+      const shouldStack = timeFormatRadioGroup.clientWidth > 0
+        && requiredWidth > timeFormatRadioGroup.clientWidth;
+
+      setIsTimeFormatStacked((currentValue) => currentValue === shouldStack ? currentValue : shouldStack);
+    };
+
+    measure();
+
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : undefined;
+    resizeObserver?.observe(dateTimeControls);
+    window.addEventListener("resize", measure);
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [i18n.language]);
 
   function handleKeepNotesOnTopChange(event: ChangeEvent<HTMLInputElement>) {
     props.onAppSettingsChange({
@@ -201,7 +235,7 @@ function General(props: GeneralProps) {
             <label className={styles.settingsSectionTitle} id="date-time-format-title" htmlFor="date-format">
               {t("dateTimeFormat")}
             </label>
-            <div className={styles.dateTimeControls}>
+            <div className={styles.dateTimeControls} ref={dateTimeControlsRef}>
               <select
                 className={styles.settingsSelect}
                 id="date-format"
@@ -218,7 +252,11 @@ function General(props: GeneralProps) {
                   </optgroup>
                 ))}
               </select>
-              <fieldset className={styles.timeFormatRadioGroup} aria-label={t("timeFormat")}>
+              <fieldset
+                className={`${styles.timeFormatRadioGroup}${isTimeFormatStacked ? ` ${styles.timeFormatRadioGroupStacked}` : ""}`}
+                aria-label={t("timeFormat")}
+                ref={timeFormatRadioGroupRef}
+              >
                 <label className={styles.timeFormatRadioOption}>
                   <input
                     checked={props.appSettings.timeFormat === TimeFormat.Regular}
