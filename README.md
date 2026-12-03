@@ -28,6 +28,7 @@ Key features:
 - Note selection mode
 - Separate note windows
 - Smart sorting
+- Backup and restore
 - Light, dark, and system themes
 - Local storage and auto-save
 - Desktop lock screen and optional local note encryption
@@ -54,17 +55,17 @@ Desktop users can open a note in its own dedicated window with live synchronizat
 Axion Notes includes settings for theme, note size, title and content fonts, default font sizes, default note color, title visibility, footer visibility, sorting, editor mode, and layout. The desktop app also supports always-on-top mode.
 
 ### Security & Privacy (Desktop)
-Desktop users can protect their notes with a lock screen and configure a password to unlock them. Optional local encryption protects note data at rest, while Secure Lock clears decrypted notes from memory when you lock the app. By default, Axion Notes windows are protected from screen capture where supported while Lock screen is enabled; this can be changed in Security settings when needed. You can also configure the app to lock when the system locks, sleeps, or has been idle. Scheduled fuzz testing continuously checks encryption and backup archive handling against randomized inputs.
+Desktop users can protect their notes with a lock screen and configure a password to unlock them. Optional local encryption protects note data at rest, while Secure Lock clears decrypted notes from memory when you lock the app. By default, Axion Notes windows are protected from screen capture where supported while Lock screen is enabled; this can be changed in Security settings when needed. You can also configure the app to lock when the system locks, sleeps, or has been idle. Clipboard privacy controls can clear copied note text after a selected delay, when the app locks, or when you quit without overwriting newer clipboard content. Scheduled fuzz testing continuously checks encryption and backup archive handling against randomized inputs.
 
 ![Axion Notes desktop Security settings with lock screen and encryption options](docs/images/settings-security.png)
 
 <!-- Add a lock screen screenshot here: docs/images/lock-screen.png -->
 
 ### Back Up And Restore
-Create plaintext backups of your notes and selected app preferences whenever you need them. The desktop app keeps a managed local backup and can save a copy wherever you choose; the web app downloads the archive directly. Restore lets you replace current notes or add backup notes alongside them, and choose whether to keep current preferences or restore the backup preferences. Lock-screen and encryption settings are never included in a backup or restored from one.
+Create plaintext backups of your notes and selected app preferences whenever you need them. This is the initial backup implementation; encrypted backup archives are planned for a future release, so store exported copies securely. The desktop app keeps a managed local backup and can save a copy wherever you choose; the web app downloads the archive directly. Before a desktop restore, Axion Notes creates a recovery checkpoint so you can return to the prior notes, preferences, and window layout. Restore lets you replace current notes or add backup notes alongside them, and choose whether to keep current preferences or restore the backup preferences. Lock-screen and encryption settings are never included in a backup or restored from one.
 
 ### Language Support
-Axion Notes can choose supported language, date, and time defaults from the OS or browser on first launch, then keeps those settings until you change them. English is the source locale, with Estonian, Polish, and Spanish translations currently available.
+Axion Notes can choose supported language, date, and time defaults from the OS or browser on first launch, then keeps those settings until you change them. English is the source locale, with Estonian, Polish, Spanish, Swedish, and Vietnamese translations currently available.
 
 ### Shortcuts
 Common note, selection, and formatting actions are available from the keyboard. The Shortcuts settings page groups commands by General, Note selection, Text formatting, and Lists so you can quickly check what is available.
@@ -115,7 +116,7 @@ Yes. Axion Notes stores notes locally on your device, so the desktop app and bro
 Axion Notes stores notes locally on the device or browser where you create them. The app does not require an account or remote service to save your notes.
 
 ### How do I back up or restore my notes?
-Open **Settings → Backups**. On desktop, Axion Notes maintains one local backup archive and lets you save a copy to another location. In the web app, creating a backup downloads the archive. Select **Restore backup…** to add its notes to your current notes or replace them, then choose whether to keep or restore app preferences.
+Open **Settings → Backups**. On desktop, Axion Notes maintains one local backup archive and lets you save a copy to another location. In the web app, creating a backup downloads the archive. Backup archives are currently plaintext, so store copies securely; encrypted archives are planned for a future release. Before a desktop restore, Axion Notes creates a recovery checkpoint. Select **Restore backup…** to add its notes to your current notes or replace them, then choose whether to keep or restore app preferences.
 
 ### Can I sync notes between devices?
 Not currently. Desktop and web notes are stored locally for now, so notes do not automatically sync between devices or browsers.
@@ -140,7 +141,7 @@ Axion Notes is not yet signed with an Apple Developer certificate or widely reco
 See more: [Download & Install](#download--install).
 
 ### Is Axion Notes available in other languages?
-Axion Notes is being built with language support so the app can grow beyond English over time. English is the source locale, with Estonian, Polish, and Spanish translations currently available. Additional languages can be added through community translation contributions. If you want Axion Notes in your language, we would love your help translating the app and improving its language support.
+Axion Notes is being built with language support so the app can grow beyond English over time. English is the source locale, with Estonian, Polish, Spanish, Swedish, and Vietnamese translations currently available. Additional languages can be added through community translation contributions. If you want Axion Notes in your language, we would love your help translating the app and improving its language support.
 
 See more: [Contributing Translations](CONTRIBUTING.md#translations).
 
