@@ -409,6 +409,8 @@
   "notesResortedBy": "Notatki posortowane według {{sortOrder}}",
   "notTheNotesYouAreLookingFor": "Nic tu nie ma. To nie są notatki, których szukacie.",
   "offlineOnly": "Twoje notatki są przechowywane offline wyłącznie na tym urządzeniu.",
+  "openDataFolder": "Otwórz folder z danymi",
+  "openDataFolderFailed": "Nie można otworzyć folderu z danymi Axion Notes.",
   "openInNewWindow": "Otwórz w nowym oknie",
   "passwordEncryptionDataLocation": "Lokalizacja danych szyfrowania",
   "passwordMinLength": "Hasło musi mieć co najmniej {{minLength}} znaków.",
