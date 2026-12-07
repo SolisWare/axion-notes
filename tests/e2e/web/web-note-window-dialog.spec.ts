@@ -4,7 +4,7 @@
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { expect, Page, test } from "@playwright/test";
+import { expect, Locator, Page, test } from "@playwright/test";
 
 const noteTitle = "Web note window";
 const initialContent = "Initial note content";
@@ -33,7 +33,7 @@ test.describe("Web note window dialog", () => {
 
     const dialogEditor = dialog.locator(".ProseMirror");
     await expect(dialogEditor).toHaveText(initialContent);
-    await dialogEditor.fill(updatedContent);
+    await replaceEditorText(dialogEditor, updatedContent);
     await dialog.getByRole("button", { name: "Close" }).click();
 
     await expect(dialog).not.toBeVisible();
@@ -97,4 +97,11 @@ async function openNotesView(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Get Started" }).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByText("You don't have any notes yet!")).toBeVisible();
+}
+
+async function replaceEditorText(editor: Locator, text: string): Promise<void> {
+  await editor.click();
+  await editor.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await editor.press("Backspace");
+  await editor.type(text);
 }

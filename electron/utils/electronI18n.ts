@@ -14,7 +14,7 @@ const electronI18n = i18next.createInstance();
 
 const electronI18nInitialization = electronI18n.init({
   fallbackLng: DEFAULT_LANGUAGE,
-  initImmediate: false,
+  initAsync: false,
   interpolation: {
     escapeValue: false
   },
