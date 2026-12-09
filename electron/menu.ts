@@ -5,6 +5,7 @@
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { app, BrowserWindow, Menu, shell } from "electron";
+import { localizeMenuTemplate } from "@solisware/electron-menu-i18next";
 import { isMac, isWindows } from "./utils/Platform";
 import { channels } from "./ipc/channels";
 import { menuIds } from "./ipc/menuIds";
@@ -17,13 +18,6 @@ import { NOTE_CONTENT_FONT_SIZE_OPTIONS } from "../src/settings/NoteFontSize";
 import { NoteLayoutPreference } from "../src/settings/NoteLayoutPreference";
 import { NoteSortOrder } from "../src/settings/noteSortOrder";
 import { withEllipsis } from "../src/utils/text";
-
-const { localizeMenuTemplate } = require("@solisware/electron-menu-i18next") as {
-  localizeMenuTemplate: <T>(template: T[], options: {
-    appName: string;
-    t: ReturnType<typeof getElectronMenuTranslator>;
-  }) => T[];
-};
 
 type MenubarOptions = {
   onLockNotes: () => void | Promise<void>;
