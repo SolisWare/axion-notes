@@ -13,6 +13,26 @@ on:
   workflow_dispatch: {}
 
 jobs:
+  audit-dependencies:
+    name: Check dependency vulnerabilities
+    if: startsWith(github.ref, 'refs/tags/release-tag/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for high or critical dependency vulnerabilities
+        run: npm audit --audit-level=high
+
   metadata:
     runs-on: ubuntu-latest
     outputs:
@@ -34,7 +54,10 @@ jobs:
           echo "artifact_name_prefix=${publisher}-${app_name}-v${app_version}-b${GITHUB_RUN_NUMBER}-${release_codename}" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: metadata
+    needs: [audit-dependencies, metadata]
+    if: >-
+      always() && needs.metadata.result == 'success' &&
+      (needs.audit-dependencies.result == 'success' || needs.audit-dependencies.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
