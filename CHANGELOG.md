@@ -3,6 +3,12 @@ All changes to Axion Notes, the cross-platform desktop client and web app by Sol
 
 The format is inspired by Keep a Changelog, and this project uses release tags for version tracking.
 
+## [v0.5.1] - Unreleased - Vault
+
+### Changed
+- Improved Polish translation
+- Standardized horizontal spacing across Settings pages
+
 ## [v0.5.0] - December 7, 2026 - Vault
 
 ### Added

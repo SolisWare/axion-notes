@@ -10,7 +10,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 46px 32px 32px;
+  padding: 46px 26px 32px;
 }
 
 .aboutPanel {
@@ -23,14 +23,14 @@
 .securityPage {
   min-height: 100%;
   box-sizing: border-box;
-  padding: 26px 34px 34px;
+  padding: 26px 26px 34px;
   color: var(--settings-nav-text);
 }
 
 .dataStoragePage {
   min-height: 100%;
   box-sizing: border-box;
-  padding: 26px 34px 34px;
+  padding: 26px 26px 34px;
   color: var(--settings-nav-text);
 }
 
@@ -51,8 +51,12 @@
 .backupsPage {
   min-height: 100%;
   box-sizing: border-box;
-  padding: 26px 34px 34px;
+  padding: 26px 26px 34px;
   color: var(--settings-nav-text);
+}
+
+.backupsPage .settingsSection {
+  margin: 0 auto;
 }
 
 .backupCard {
@@ -100,7 +104,7 @@
 .generalPage {
   min-height: 100%;
   box-sizing: border-box;
-  padding: 26px 34px 34px;
+  padding: 26px 26px 34px;
   color: var(--settings-nav-text);
 }
 
@@ -702,7 +706,7 @@
 .linksPage {
   min-height: 100%;
   box-sizing: border-box;
-  padding: 26px 34px 32px;
+  padding: 26px 26px 32px;
   color: var(--settings-nav-text);
 }
 
@@ -801,7 +805,7 @@
 .shortcutsPage {
   min-height: 100%;
   box-sizing: border-box;
-  padding: 26px 34px 34px;
+  padding: 26px 26px 34px;
   color: var(--settings-nav-text);
 }
 
