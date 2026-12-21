@@ -6,7 +6,8 @@ name: Axion Notes Compatibility Workflow
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "7 6 * * *"
+      timezone: "Etc/UTC"
   push:
     tags:
       - "release-tag/*"
