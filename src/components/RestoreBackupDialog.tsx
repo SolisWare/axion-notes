@@ -123,7 +123,6 @@ function RestoreBackupDialog(props: RestoreBackupDialogProps) {
           <RadioGroup
             aria-labelledby={preferencesGroupId}
             className={styles.radioGroup}
-            disabled={!canRestoreBackupPreferences}
             value={settingsMode ?? ""}
             onChange={(event) => setSettingsMode(event.target.value as RestoreSettingsMode)}
           >

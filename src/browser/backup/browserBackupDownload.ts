@@ -8,7 +8,7 @@
  * Starts a browser download for a generated backup archive.
  */
 export function downloadBrowserBackupArchive(archive: Uint8Array, fileName: string): void {
-  const blob = new Blob([archive], { type: "application/zip" });
+  const blob = new Blob([new Uint8Array(archive)], { type: "application/zip" });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
 
