@@ -11,6 +11,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 
 ### Security
 - Added a CI dependency audit gate that blocks builds with high or critical vulnerabilities
+- Updated Vite and transitive dependencies to resolve vulnerabilities in development, testing, and desktop packaging tools
 
 ## [v0.5.0] - December 7, 2026 - Vault
 
