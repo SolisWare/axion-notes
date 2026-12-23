@@ -46,7 +46,7 @@ Key features:
 Use note colors, sorting, pinning, duplication, batch selection, and drag-and-drop reordering to shape your notes board around the way you think. The desktop app also includes a list layout for browsing notes as a compact vertical stack with folded and expanded notes.
 
 ### Edit Notes
-Notes auto-save as you type and support rich-text formatting, including bold, italic, underline, strikethrough, font face, font size, bullet lists, dashed lists, numbered lists, and checklists. Formatting is available through menus, keyboard shortcuts, and note formatting toolbars.
+Notes auto-save as you type and support rich-text formatting, including bold, italic, underline, strikethrough, font face, font size, bullet lists, dashed lists, numbered lists, and checklists. Formatting is available through menus, keyboard shortcuts, and note formatting toolbars. The desktop app waits for pending edits to finish saving before quitting or restarting.
 
 ### Focus On A Note
 Desktop users can open a note in its own dedicated window with live synchronization back to the main notes view. Browser users can open a focused full-note dialog instead, keeping the web app workflow close to the desktop experience.
@@ -55,14 +55,14 @@ Desktop users can open a note in its own dedicated window with live synchronizat
 Axion Notes includes settings for theme, note size, title and content fonts, default font sizes, default note color, title visibility, footer visibility, sorting, editor mode, and layout. The desktop app also supports always-on-top mode.
 
 ### Security & Privacy (Desktop)
-Desktop users can protect their notes with a lock screen and configure a password to unlock them. Optional local encryption protects note data at rest, while Secure Lock clears decrypted notes from memory when you lock the app. By default, Axion Notes windows are protected from screen capture where supported while Lock screen is enabled; this can be changed in Security settings when needed. You can also configure the app to lock when the system locks, sleeps, or has been idle. Clipboard privacy controls can clear copied note text after a selected delay, when the app locks, or when you quit without overwriting newer clipboard content. Scheduled fuzz testing continuously checks encryption and backup archive handling against randomized inputs.
+Desktop users can protect their notes with a lock screen and configure a password to unlock them. Optional local encryption protects note data at rest. **Lock notes** blocks access to your notes. **Secure Lock** also finishes saving pending edits and clears decrypted notes and the encryption key from memory. By default, Axion Notes windows are protected from screen capture where supported while Lock screen is enabled; this can be changed in Security settings when needed. You can also configure the app to lock when the system locks, sleeps, or has been idle. Clipboard privacy controls can clear copied note text after a selected delay, when the app locks, or when you quit or restart, without overwriting newer clipboard content. Scheduled fuzz testing continuously checks encryption and backup archive handling against randomized inputs.
 
 ![Axion Notes desktop Security settings with lock screen and encryption options](docs/images/settings-security.png)
 
-<!-- Add a lock screen screenshot here: docs/images/lock-screen.png -->
+![Axion Notes desktop lock screen](docs/images/lock-screen.png)
 
 ### Back Up And Restore
-Create plaintext backups of your notes and selected app preferences whenever you need them. This is the initial backup implementation; encrypted backup archives are planned for a future release, so store exported copies securely. The desktop app keeps a managed local backup and can save a copy wherever you choose; the web app downloads the archive directly. Before a desktop restore, Axion Notes creates a recovery checkpoint so you can return to the prior notes, preferences, and window layout. Restore lets you replace current notes or add backup notes alongside them, and choose whether to keep current preferences or restore the backup preferences. Lock-screen and encryption settings are never included in a backup or restored from one.
+Create plaintext backups of your notes and selected app preferences whenever you need them. This is the initial backup implementation; encrypted backup archives are planned for a future release, so store exported copies securely. The desktop app keeps a managed local backup and can save a copy wherever you choose; the web app downloads the archive directly. Before a desktop restore, Axion Notes creates a recovery checkpoint so you can return to the prior notes, preferences, and window layout. Restore lets you replace current notes or add backup notes alongside them, and choose whether to keep current preferences or restore the backup preferences. Preferences transfer between desktop installations or between browsers. When moving notes between desktop and web, your current preferences are kept. Lock-screen and encryption settings are never included in a backup or restored from one.
 
 ### Language Support
 Axion Notes can choose supported language, date, and time defaults from the OS or browser on first launch, then keeps those settings until you change them. English is the source locale, with Estonian, Polish, Spanish, Swedish, and Vietnamese translations currently available.
@@ -79,12 +79,12 @@ Some useful features being considered for future releases include note search, a
  
 Download the latest prebuilt release for your platform from the [Releases](https://github.com/SolisWare/axion-notes/releases) page.
  
-> **macOS users:** If you see a *"Axion Notes is damaged and can't be opened"* warning after downloading, this is macOS Gatekeeper blocking the app because it is not yet signed with an Apple Developer certificate. The app itself is fine. Run the following command in Terminal to fix it:
+> **macOS users:** macOS Gatekeeper may block Axion Notes because it is not yet signed with an Apple Developer certificate. If you see *"Axion Notes is damaged and can't be opened"*, download a fresh copy from Releases and verify it first. For a verified copy blocked by quarantine, the following Terminal command clears extended attributes, including quarantine, from the app bundle.
 > ```bash
 > xattr -cr "/Applications/Axion Notes.app"
 > ```
 >
-> **Windows users:** If you see a *"Windows protected your PC"* warning after downloading, this is Microsoft Defender SmartScreen blocking the installer because it is new or not yet widely recognized. The app itself is fine. Click **More info**, then click **Run anyway** to continue the installation.
+> **Windows users:** If you see a *"Windows protected your PC"* warning after downloading, Microsoft Defender SmartScreen may not yet recognize the installer. Click **More info** to review the details. Only click **Run anyway** if you have verified the installer and trust its source.
 
 ### Supported Platforms
 
@@ -98,9 +98,11 @@ Download the latest prebuilt release for your platform from the [Releases](https
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md) for issues, pull requests, translations, development setup, tests, release builds, and app-icon guidance.
 
 ## License
-Axion Notes is open source software licensed under the [MIT License](LICENSE.txt).
+The Axion Notes source code is licensed under the [MIT License](LICENSE.txt). The Axion Notes name, logo, icons, and related artwork are covered separately by the [Brand Assets License](BRAND-ASSETS-LICENSE.txt).
  
-You are free to use, modify, and distribute this software. Attribution is not required but is greatly appreciated — if you use our code in your project, a mention or a link back to this repository means a lot to us.
+You’re free to use, modify, and distribute the code, including in commercial projects, as long as you keep the original copyright and MIT license notices with any copy or substantial portion of the code.
+
+Additional attribution is optional but greatly appreciated. If you use our code in your project, a mention or a link back to this repository means a lot to us.
 
 ## FAQ
 
@@ -110,13 +112,13 @@ Axion Notes is an open source digital sticky notes app for desktop and web. It i
 See more: [App Overview](#app-overview).
 
 ### Does Axion Notes work offline?
-Yes. Axion Notes stores notes locally on your device, so the desktop app and browser app can keep your notes without requiring an online account.
+Yes. Axion Notes stores notes locally on your device, so the desktop app and browser app can keep your notes without requiring an online account. The web app may need an internet connection to open or reload.
 
 ### Where are my notes stored?
-Axion Notes stores notes locally on the device or browser where you create them. The app does not require an account or remote service to save your notes.
+Axion Notes stores notes locally on the device or browser where you create them. The app does not require an account or remote service to save your notes. On desktop, select **Settings → Data & storage → Open data folder**. On the web, clearing site data can delete your notes, so download a backup first.
 
 ### How do I back up or restore my notes?
-Open **Settings → Backups**. On desktop, Axion Notes maintains one local backup archive and lets you save a copy to another location. In the web app, creating a backup downloads the archive. Backup archives are currently plaintext, so store copies securely; encrypted archives are planned for a future release. Before a desktop restore, Axion Notes creates a recovery checkpoint. Select **Restore backup…** to add its notes to your current notes or replace them, then choose whether to keep or restore app preferences.
+Open **Settings → Backups**. On desktop, Axion Notes maintains one local backup archive and lets you save a copy to another location. In the web app, creating a backup downloads the archive. Backup archives are currently plaintext, so store copies securely; encrypted archives are planned for a future release. Before a desktop restore, Axion Notes creates a recovery checkpoint. Select **Restore backup…** to add its notes to your current notes or replace them, then choose whether to keep or restore app preferences when available.
 
 ### Can I sync notes between devices?
 Not currently. Desktop and web notes are stored locally for now, so notes do not automatically sync between devices or browsers.
@@ -136,7 +138,7 @@ Axion Notes supports macOS, Windows, and web browsers. The desktop version is bu
 See more: [Supported Platforms](#supported-platforms).
 
 ### Why does macOS or Windows warn me before opening Axion Notes?
-Axion Notes is not yet signed with an Apple Developer certificate or widely recognized by Microsoft Defender SmartScreen. The app itself is fine, but your operating system may show a warning before opening a new unsigned app.
+Axion Notes is not yet signed with an Apple Developer certificate or widely recognized by Microsoft Defender SmartScreen. Your operating system may show a warning before opening a new unsigned app. Verify the download before proceeding.
 
 See more: [Download & Install](#download--install).
 
