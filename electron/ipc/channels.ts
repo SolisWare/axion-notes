@@ -7,6 +7,7 @@
 export const channels = {
   appWindow: {
     close: "appWindow.close",
+    onShutdownProgress: "appWindow.onShutdownProgress",
     readyToShow: "appWindow.readyToShow",
     restart: "appWindow.restart",
     setAlwaysOnTop: "appWindow.setAlwaysOnTop",

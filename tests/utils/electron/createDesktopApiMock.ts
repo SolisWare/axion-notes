@@ -22,6 +22,7 @@ export function createDesktopApiMock(overrides: DesktopApiMockOverrides = {}): I
 
   return mergeDesktopApiMock({
     appWindow: {
+      onShutdownProgress: vi.fn(() => unsubscribe),
       close: vi.fn(),
       readyToShow: vi.fn(),
       restart: vi.fn(),

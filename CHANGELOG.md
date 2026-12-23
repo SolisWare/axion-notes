@@ -6,6 +6,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 ## [v0.5.1] - Unreleased - Vault
 
 ### Changed
+- Added a progress dialog for slow saves during quit and restart, with options to retry, cancel, or confirm discarding unsaved changes if saving fails
 - Improved Polish translation
 - Standardized horizontal spacing across Settings pages
 - Secure Lock now shows a progress dialog when saving pending edits takes longer than half a second

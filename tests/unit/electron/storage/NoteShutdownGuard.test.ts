@@ -7,14 +7,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerNoteShutdownGuard } from "../../../../electron/storage/NoteShutdownGuard";
 
-const { app, windows, showErrorBox, suppress } = vi.hoisted(() => ({
+const { app, windows, showMessageBoxSync, suppress, showProgress, hideProgress } = vi.hoisted(() => ({
   app: { on: vi.fn(), quit: vi.fn(), relaunch: vi.fn() },
   windows: vi.fn(),
-  showErrorBox: vi.fn(),
-  suppress: vi.fn()
+  showMessageBoxSync: vi.fn(),
+  suppress: vi.fn(),
+  showProgress: vi.fn(),
+  hideProgress: vi.fn()
 }));
 
-vi.mock("electron", () => ({ app, BrowserWindow: { getAllWindows: windows }, dialog: { showErrorBox } }));
+vi.mock("electron", () => ({ app, BrowserWindow: { getAllWindows: windows }, dialog: { showMessageBoxSync } }));
+vi.mock("../../../../electron/windows/shutdownProgress", () => ({ showShutdownProgress: showProgress }));
 vi.mock("../../../../electron/windows/mainWindowState", () => ({ suppressMainWindowStateSaveOnClose: suppress }));
 vi.mock("../../../../electron/utils/electronI18n", () => ({ translate: (key: string) => key }));
 
@@ -41,8 +44,14 @@ describe("note shutdown guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     windows.mockReturnValue([]);
+    showMessageBoxSync.mockReset().mockReturnValue(1);
+    showProgress.mockReturnValue(hideProgress);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("allows an idle quit without rescheduling it", () => {
     setup();
@@ -90,10 +99,9 @@ describe("note shutdown guard", () => {
 
   it("cancels a failed restart, warns the user and restores access after the last window closed", async () => {
     const { notes, restart, reopen } = setup();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     notes.waitForPendingWrites.mockRejectedValueOnce(new Error("Disk full"));
     restart();
-    await vi.waitFor(() => expect(showErrorBox).toHaveBeenCalledWith("quitSaveFailedTitle", "quitSaveFailed"));
+    await vi.waitFor(() => expect(showMessageBoxSync).toHaveBeenCalledOnce());
     expect(reopen).toHaveBeenCalledOnce();
     expect(app.quit).not.toHaveBeenCalled();
     expect(emit("will-quit")).not.toHaveBeenCalled();
@@ -113,4 +121,73 @@ describe("note shutdown guard", () => {
     expect(notes.waitForPendingWrites).not.toHaveBeenCalled();
     expect(app.quit).not.toHaveBeenCalled();
   });
+
+  for (const action of ["quit", "restart"] as const) {
+    const restarting = action === "restart";
+    const anyway = restarting ? "restartAnyway" : "quitAnyway";
+
+    function start() {
+      const context = setup();
+      context.notes.hasPendingWrites.mockReturnValue(true);
+      const begin = () => restarting ? context.restart() : emit("before-quit");
+      return { ...context, begin };
+    }
+
+    it(`shows delayed ${action} progress and removes it before prompting on failure`, async () => {
+      vi.useFakeTimers();
+      const { notes, begin } = start();
+      let fail!: (reason: Error) => void;
+      notes.waitForPendingWrites.mockReturnValueOnce(new Promise<void>((_, reject) => { fail = reject; }));
+      begin();
+      await vi.advanceTimersByTimeAsync(499);
+      expect(showProgress).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(showProgress).toHaveBeenCalledExactlyOnceWith(action);
+      fail(new Error("Disk full"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hideProgress).toHaveBeenCalledBefore(showMessageBoxSync);
+      expect(showMessageBoxSync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        buttons: ["retry", "cancel", anyway], defaultId: 0, cancelId: 1,
+        detail: restarting ? "restartSaveFailed" : "quitSaveFailed"
+      }));
+      expect(app.quit).not.toHaveBeenCalled();
+    });
+
+    it(`retries a failed ${action} twice without flashing progress or changing the requested action`, async () => {
+      vi.useFakeTimers();
+      const { notes, begin } = start();
+      notes.waitForPendingWrites.mockRejectedValueOnce(new Error("Disk full")).mockRejectedValueOnce(new Error("Disk full"));
+      showMessageBoxSync.mockReturnValueOnce(0).mockReturnValueOnce(0);
+      begin();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(showProgress).not.toHaveBeenCalled();
+      expect(notes.waitForPendingWrites).toHaveBeenCalledTimes(3);
+      expect(app.quit).toHaveBeenCalledOnce();
+      notes.hasPendingWrites.mockReturnValue(false);
+      emit("will-quit");
+      expect(app.relaunch).toHaveBeenCalledTimes(restarting ? 1 : 0);
+    });
+
+    it.each([0, 1])(`requires separate confirmation before discarding on ${action} (response %i)`, async (response) => {
+      const { notes, begin, reopen } = start();
+      notes.waitForPendingWrites.mockRejectedValueOnce(new Error("Disk full"));
+      showMessageBoxSync.mockReturnValueOnce(2).mockReturnValueOnce(response);
+      begin();
+      await vi.waitFor(() => expect(showMessageBoxSync).toHaveBeenCalledTimes(2));
+      expect(showMessageBoxSync).toHaveBeenLastCalledWith(expect.objectContaining({
+        buttons: ["cancel", anyway], defaultId: 0, cancelId: 0,
+        message: restarting ? "restartWithoutSaving" : "quitWithoutSaving"
+      }));
+      if (response === 0) {
+        expect(app.quit).not.toHaveBeenCalled();
+        expect(reopen).toHaveBeenCalledOnce();
+        return;
+      }
+      expect(app.quit).toHaveBeenCalledOnce();
+      expect(emit("before-quit")).not.toHaveBeenCalled();
+      expect(emit("will-quit")).not.toHaveBeenCalled();
+      expect(app.relaunch).toHaveBeenCalledTimes(restarting ? 1 : 0);
+      expect(notes.waitForPendingWrites).toHaveBeenCalledOnce();
+    });
+  }
 });

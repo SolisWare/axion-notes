@@ -42,6 +42,7 @@ export function installBrowserApi(): void {
 
   window.api = {
     appWindow: {
+      onShutdownProgress: () => unsubscribe,
       close: noop,
       readyToShow: noop,
       restart: () => window.location.reload(),

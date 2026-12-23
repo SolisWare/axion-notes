@@ -7,9 +7,14 @@
 import { channels } from "../ipc/channels";
 import { NoteLayoutPreference } from "../../src/settings/NoteLayoutPreference";
 import { AppRestartOptions } from "../../src/types/AppRestartOptions";
-import { send } from "./ipcHelpers";
+import { off, on, send } from "./ipcHelpers";
 
 export const appWindowApi = {
+  onShutdownProgress: (callback: (action: "quit" | "restart" | null) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: "quit" | "restart" | null) => callback(action);
+    on(channels.appWindow.onShutdownProgress, listener);
+    return () => off(channels.appWindow.onShutdownProgress, listener);
+  },
   close: () => {
     send(channels.appWindow.close);
   },

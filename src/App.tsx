@@ -83,6 +83,7 @@ function App() {
   const [startupMainWindowPage, setStartupMainWindowPage] = useState<AppView>(AppView.welcome);
   const [toastMessage, setToastMessage] = useState("");
   const [securingNotes, setSecuringNotes] = useState(false);
+  const [shutdown, setShutdown] = useState<"quit" | "restart" | null>(null);
   const hasSignaledMainWindowReady = useRef(false);
   const settingsBroadcastChannel = useRef<BroadcastChannel | undefined>();
   const currentMenuEditSelectionState = useRef<MenuEditSelectionState>({
@@ -203,11 +204,13 @@ function App() {
       return;
     }
 
+    const unsubscribeShutdown = window.api.appWindow.onShutdownProgress(setShutdown);
     const unsubscribeProgress = window.api.security.onSecureLockProgress(setSecuringNotes);
     const unsubscribeComplete = window.api.security.onSecureLockComplete(() => {
       showToast(i18n.t("decryptedNotesCleared"));
     });
     return () => {
+      unsubscribeShutdown();
       unsubscribeProgress();
       unsubscribeComplete();
     };
@@ -316,11 +319,11 @@ function App() {
   return (
     <div className="App"> 
       <AppToast message={toastMessage} open={Boolean(toastMessage)} theme={effectiveTheme} onClose={handleToastClose} />
-      {securingNotes && (
+      {(shutdown || securingNotes) && (
         <BlockingProgressDialog
           open
-          title={i18n.t("securingNotes")}
-          status={i18n.t("secureLockSavingChanges")}
+          title={i18n.t(shutdown ? "savingChanges" : "securingNotes")}
+          status={i18n.t(shutdown === "restart" ? "savingBeforeRestart" : shutdown ? "savingBeforeQuit" : "secureLockSavingChanges")}
           theme={effectiveTheme}
         />
       )}

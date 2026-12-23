@@ -34,6 +34,7 @@ import { AppRestartOptions } from '../../src/types/AppRestartOptions';
 
 export interface IElectronAPI {
   appWindow: {
+    onShutdownProgress: (callback: (action: "quit" | "restart" | null) => void) => () => void;
     close: () => void;
     readyToShow: () => void;
     restart: (options?: AppRestartOptions) => void;
