@@ -3,7 +3,7 @@ All changes to Axion Notes, the cross-platform desktop client and web app by Sol
 
 The format is inspired by Keep a Changelog, and this project uses release tags for version tracking.
 
-## [v0.5.1] - Unreleased - Vault
+## [v0.5.1] - December 23, 2026 - Vault
 
 ### Changed
 - Added a progress dialog for slow saves during quit and restart, with options to retry, cancel, or confirm discarding unsaved changes if saving fails
