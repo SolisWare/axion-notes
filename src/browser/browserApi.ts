@@ -112,6 +112,7 @@ export function installBrowserApi(): void {
       onEncryptionProgress: () => unsubscribe,
       onLockStateChange: () => unsubscribe,
       onSecureLockComplete: () => unsubscribe,
+      onSecureLockProgress: () => unsubscribe,
       setPassword: async () => false,
       unlock: async (): Promise<UnlockResult> => ({ status: "invalidPassword" as UnlockResult["status"] }),
       verifyPassword: async () => false

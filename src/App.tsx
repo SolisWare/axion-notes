@@ -23,6 +23,7 @@ import { resolvePreferredSupportedLanguageCode } from './i18n/languageConfig';
 import { resolvePreferredDateFormat } from './utils/dt-formatter/dateFormatConfig';
 import { resolvePreferredTimeFormat } from './utils/dt-formatter/timeFormatConfig';
 import AppToast from './components/AppToast';
+import BlockingProgressDialog from './components/BlockingProgressDialog';
 import LockScreen from './views/MainWindow/pages/LockScreen';
 import { ElectronWindowId } from './types/ElectronWindowId';
 import { getNotesResortedMessage } from './settings/noteSortOrder';
@@ -81,6 +82,7 @@ function App() {
   const [hasLoadedAppSettings, setHasLoadedAppSettings] = useState(false);
   const [startupMainWindowPage, setStartupMainWindowPage] = useState<AppView>(AppView.welcome);
   const [toastMessage, setToastMessage] = useState("");
+  const [securingNotes, setSecuringNotes] = useState(false);
   const hasSignaledMainWindowReady = useRef(false);
   const settingsBroadcastChannel = useRef<BroadcastChannel | undefined>();
   const currentMenuEditSelectionState = useRef<MenuEditSelectionState>({
@@ -201,9 +203,14 @@ function App() {
       return;
     }
 
-    return window.api.security.onSecureLockComplete(() => {
+    const unsubscribeProgress = window.api.security.onSecureLockProgress(setSecuringNotes);
+    const unsubscribeComplete = window.api.security.onSecureLockComplete(() => {
       showToast(i18n.t("decryptedNotesCleared"));
     });
+    return () => {
+      unsubscribeProgress();
+      unsubscribeComplete();
+    };
   }, [showToast]);
 
   useEffect(() => {
@@ -309,6 +316,14 @@ function App() {
   return (
     <div className="App"> 
       <AppToast message={toastMessage} open={Boolean(toastMessage)} theme={effectiveTheme} onClose={handleToastClose} />
+      {securingNotes && (
+        <BlockingProgressDialog
+          open
+          title={i18n.t("securingNotes")}
+          status={i18n.t("secureLockSavingChanges")}
+          theme={effectiveTheme}
+        />
+      )}
       { UserAgent.isElectron ?
         /* Router for an Electron "native" app */
         <HashRouter basename={hasElectronWindowRoute() ? `/${electronWindowId}` : undefined}>

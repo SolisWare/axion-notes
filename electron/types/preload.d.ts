@@ -109,6 +109,7 @@ export interface IElectronAPI {
     onEncryptionProgress: (callback: (progress: EncryptionProgressEvent) => void) => () => void;
     onLockStateChange: (callback: (lockState: LockState) => void) => () => void;
     onSecureLockComplete: (callback: () => void) => () => void;
+    onSecureLockProgress: (callback: (visible: boolean) => void) => () => void;
     setPassword: (password: string) => Promise<boolean>;
     unlock: (password: string) => Promise<UnlockResult>;
     verifyPassword: (password: string) => Promise<boolean>;

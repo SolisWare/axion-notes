@@ -38,6 +38,12 @@ export const securityApi = {
     return () => off(channels.security.onLockStateChange, listener);
   },
 
+  onSecureLockProgress: (callback: (visible: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, visible: boolean) => callback(visible);
+    on(channels.security.onSecureLockProgress, listener);
+    return () => off(channels.security.onSecureLockProgress, listener);
+  },
+
   onSecureLockComplete: (callback: () => void) => {
     const listener = () => callback();
     on(channels.security.onSecureLockComplete, listener);

@@ -303,6 +303,8 @@
   "restartToApplyLanguageTitle": "Restart to apply language",
   "resortNotes": "Re-sort notes",
   "secureLock": "Secure Lock",
+  "securingNotes": "Securing notes",
+  "secureLockSavingChanges": "Saving remaining changes before securely locking your notes.",
   "secureLockFailed": "Secure Lock couldn't finish. Unsaved changes may still be in memory. Keep Axion Notes open, check your available disk space, and try Secure Lock again.",
   "setUpBackups": "Set up backups",
   "settingUpBackups": "Setting up...",

@@ -8,6 +8,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 ### Changed
 - Improved Polish translation
 - Standardized horizontal spacing across Settings pages
+- Secure Lock now shows a progress dialog when saving pending edits takes longer than half a second
 
 ### Fixed
 - Fixed a bug that could lose recent edits when Secure Lock cleared the encryption key before notes finished saving

@@ -138,10 +138,41 @@ describe("LockStateService lifecycle", () => {
       notesEncryptionEnabled: true
     });
 
+    const mainWindow = createMainWindow("file:///index.html#/main/home");
+    context.service.registerMainWindow(mainWindow.window);
     await expect(context.service.secureLock()).resolves.toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mainWindow.window.webContents.send).not.toHaveBeenCalled();
 
     expect(context.service.getIsLocked()).toBe(true);
     expect(context.noteService.clearPlaintextCache).toHaveBeenCalledOnce();
+  });
+
+  it.each(["success", "failure"])("shows progress only after 500 ms and hides it on save %s", async (outcome) => {
+    const context = createContext({ noteService: { hasEncryptionRecord: true, hasPlaintextCache: true } });
+    context.service.applySettings({ ...defaultAppSettings, notesEncryptionEnabled: true });
+    const mainWindow = createMainWindow("file:///index.html#/main/home");
+    context.service.registerMainWindow(mainWindow.window);
+    const send = mainWindow.window.webContents.send;
+    let finish!: () => void;
+    context.noteService.waitForPendingWrites.mockReturnValueOnce(new Promise<void>((resolve, reject) => {
+      finish = outcome === "success" ? resolve : () => reject(new Error("Disk full"));
+    }));
+
+    const locking = context.service.secureLock();
+    await vi.advanceTimersByTimeAsync(499);
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(send).toHaveBeenCalledExactlyOnceWith("security.onSecureLockProgress", true);
+    finish();
+    if (outcome === "success") {
+      await expect(locking).resolves.toBe(true);
+    } else {
+      await expect(locking).rejects.toThrow("Disk full");
+      expect(context.noteService.clearPlaintextCache).not.toHaveBeenCalled();
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("security.onSecureLockProgress", false);
   });
 
   it("blocks access during a slow save and serializes unlocking behind Secure Lock", async () => {
@@ -311,6 +342,7 @@ function createMainWindow(url: string): {
       webContents: {
         executeJavaScript,
         getURL: vi.fn(() => url),
+        send: vi.fn(),
         isDestroyed: vi.fn(() => false),
         on: webContentsOn
       }

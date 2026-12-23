@@ -7,7 +7,7 @@
  * @author Michael Polowczuk
  */
 import { CSSProperties, useId } from "react";
-import { Dialog, DialogContent, LinearProgress, Typography } from "@mui/material";
+import { CircularProgress, Dialog, DialogContent, LinearProgress, Typography } from "@mui/material";
 import { getAppColors } from "../theme/AppColors";
 import { SystemTheme } from "../theme/SystemTheme";
 import styles from "./BlockingProgressDialog.module.css";
@@ -19,7 +19,7 @@ type BlockingProgressDialogProps = {
   status: string;
   theme: SystemTheme;
   title: string;
-  value: number;
+  value?: number;
 };
 
 type BlockingProgressDialogCssProperties = CSSProperties & {
@@ -45,7 +45,7 @@ function BlockingProgressDialog(props: BlockingProgressDialogProps) {
   const appColors = getAppColors(props.theme);
   const min = props.min ?? 0;
   const max = props.max ?? 100;
-  const progress = getNormalizedProgress(props.value, min, max);
+  const progress = props.value === undefined ? undefined : getNormalizedProgress(props.value, min, max);
   const rootStyle: BlockingProgressDialogCssProperties = {
     "--progress-dialog-background": appColors.DIALOG_BACKGROUND,
     "--progress-dialog-backdrop": appColors.DIALOG_BACKDROP,
@@ -73,16 +73,22 @@ function BlockingProgressDialog(props: BlockingProgressDialogProps) {
           <Typography className={styles.status} component="p" variant="body2">
             {props.status}
           </Typography>
-          <Typography className={styles.percentage} component="p" variant="caption">
-            {Math.round(progress)}%
-          </Typography>
+          {progress === undefined ? (
+            <CircularProgress aria-label={props.title} size={24} sx={{ color: appColors.MAIN, flexShrink: 0 }} />
+          ) : (
+            <Typography className={styles.percentage} component="p" variant="caption">
+              {Math.round(progress)}%
+            </Typography>
+          )}
         </div>
-        <LinearProgress
-          aria-label={props.title}
-          className={styles.progressBar}
-          value={progress}
-          variant="determinate"
-        />
+        {progress !== undefined && (
+          <LinearProgress
+            aria-label={props.title}
+            className={styles.progressBar}
+            value={progress}
+            variant="determinate"
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

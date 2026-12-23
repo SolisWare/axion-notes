@@ -25,6 +25,30 @@ test.describe("Blocking progress dialog", () => {
     }
   });
 
+  test("blocks dismissal of the Secure Lock spinner until saving finishes", async () => {
+    desktopApp = await launchTestElectronApp();
+    userDataDir = desktopApp.userDataDir;
+    const { app, page } = desktopApp;
+    await page.getByRole("button", { name: "Get Started" }).click();
+    const setProgress = (visible: boolean) => app.evaluate(({ BrowserWindow }, active) => {
+      BrowserWindow.getAllWindows().forEach((window) => {
+        window.webContents.send("security.onSecureLockProgress", active);
+      });
+    }, visible);
+
+    await setProgress(true);
+    const dialog = page.getByRole("dialog", { name: "Securing notes" });
+    await expect(dialog).toContainText("Saving remaining changes before securely locking your notes.");
+    await expect(dialog.getByRole("progressbar")).toBeVisible();
+    await expect(dialog.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+    await expect(dialog.getByRole("button")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(10, 10);
+    await expect(dialog).toBeVisible();
+    await setProgress(false);
+    await expect(dialog).toBeHidden();
+  });
+
   test("shows migration progress in Settings and cannot be dismissed", async () => {
     desktopApp = await launchTestElectronApp();
     userDataDir = desktopApp.userDataDir;

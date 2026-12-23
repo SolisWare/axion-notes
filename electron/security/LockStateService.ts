@@ -15,10 +15,12 @@ import { BruteForceProtectionService } from "./BruteForceProtectionService";
 import { LockMarkerService } from "./LockMarkerService";
 import { PasswordService } from "./PasswordService";
 import { NoteService } from "../storage/NoteService";
+import { channels } from "../ipc/channels";
 
 const MAIN_WINDOW_HASH_PREFIX = "#/main";
 const LOCK_ROUTE = "/lock";
 const IDLE_LOCK_CHECK_INTERVAL_MS = 10 * 1000;
+const SECURE_LOCK_PROGRESS_DELAY_MS = 500;
 const FLUSH_ACTIVE_EDITOR_SCRIPT = `
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
@@ -285,9 +287,28 @@ export class LockStateService {
       return false;
     }
 
-    await this.noteService.waitForPendingWrites();
-    this.noteService.clearPlaintextCache();
-    return true;
+    let progressVisible = false;
+    const timer = setTimeout(() => {
+      progressVisible = true;
+      this.sendSecureLockProgress(true);
+    }, SECURE_LOCK_PROGRESS_DELAY_MS);
+
+    try {
+      await this.noteService.waitForPendingWrites();
+      this.noteService.clearPlaintextCache();
+      return true;
+    } finally {
+      clearTimeout(timer);
+      if (progressVisible) {
+        this.sendSecureLockProgress(false);
+      }
+    }
+  }
+
+  private sendSecureLockProgress(visible: boolean): void {
+    if (this.mainWindow && !this.mainWindow.isDestroyed() && !this.mainWindow.webContents.isDestroyed()) {
+      this.mainWindow.webContents.send(channels.security.onSecureLockProgress, visible);
+    }
   }
 
   /**

@@ -75,6 +75,7 @@ export const channels = {
     onEncryptionProgress: "security.onEncryptionProgress",
     onLockStateChange: "security.onLockStateChange",
     onSecureLockComplete: "security.onSecureLockComplete",
+    onSecureLockProgress: "security.onSecureLockProgress",
     setPassword: "security.setPassword",
     unlock: "security.unlock",
     verifyPassword: "security.verifyPassword"

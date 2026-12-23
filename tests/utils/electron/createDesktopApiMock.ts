@@ -100,6 +100,7 @@ export function createDesktopApiMock(overrides: DesktopApiMockOverrides = {}): I
       onEncryptionProgress: vi.fn(() => unsubscribe),
       onLockStateChange: vi.fn(() => unsubscribe),
       onSecureLockComplete: vi.fn(() => unsubscribe),
+      onSecureLockProgress: vi.fn(() => unsubscribe),
       setPassword: vi.fn().mockResolvedValue(true),
       unlock: vi.fn().mockResolvedValue({ success: true }),
       verifyPassword: vi.fn().mockResolvedValue(true)
