@@ -51,9 +51,8 @@ export class NoteService {
   private notesEncryptionEnabled = false;
   private encryptionRecord: EncryptionRecord | undefined;
   private encryptedManifest: EncryptedNoteManifest | undefined;
-  private readonly pendingEncryptedWrites: Array<() => Promise<void>> = [];
-  private encryptedWriteQueue: Promise<void> | undefined;
-  private plaintextWriteQueue: Promise<void> = Promise.resolve();
+  private readonly pendingWrites: Array<() => Promise<void>> = [];
+  private writeQueue: Promise<void> | undefined;
   private masterKey: Uint8Array | undefined;
   private storageMigrationInProgress = false;
   private readonly plaintextCacheStateListeners = new Set<PlaintextCacheStateListener>();
@@ -160,6 +159,7 @@ export class NoteService {
     let didComplete = false;
 
     try {
+      await this.waitForPendingWrites();
       const notes = await this.getNotes();
       const { record, masterKey: createdMasterKey } = await this.encryptionKeyService.createRecord(password);
       masterKey = createdMasterKey;
@@ -330,13 +330,18 @@ export class NoteService {
   }
 
   /**
-   * Waits for accepted changes, retrying any previously failed encrypted writes
-   * in order. Rejects if an encrypted write fails so the key stays available.
+   * Returns whether any note changes still need to reach disk.
+   */
+  public hasPendingWrites(): boolean {
+    return this.pendingWrites.length > 0;
+  }
+
+  /**
+   * Retries failed writes in order and rejects if a change cannot be saved.
    */
   public async waitForPendingWrites(): Promise<void> {
-    await this.plaintextWriteQueue;
-    if (this.pendingEncryptedWrites.length) {
-      await this.flushEncryptedWrites();
+    if (this.hasPendingWrites()) {
+      await this.flushWrites();
     }
   }
 
@@ -381,9 +386,9 @@ export class NoteService {
    */
   public setNote(note: NoteType): void {
     if (this.notesEncryptionEnabled) {
-      this.enqueueEncryptedWrite(() => this.writeEncryptedNote(note));
+      this.enqueueWrite(() => this.writeEncryptedNote(note));
     } else {
-      this.enqueuePlaintextWrite(() => this.writePlaintextNote(note));
+      this.enqueueWrite(() => this.writePlaintextNote(note));
     }
 
     if (!this.notes) {
@@ -407,9 +412,9 @@ export class NoteService {
    */
   public setNoteOrder(noteIds: string[]): void {
     if (this.notesEncryptionEnabled) {
-      this.enqueueEncryptedWrite(() => this.writeEncryptedNoteOrder(noteIds));
+      this.enqueueWrite(() => this.writeEncryptedNoteOrder(noteIds));
     } else {
-      this.enqueuePlaintextWrite(() => this.writeNoteOrder(noteIds));
+      this.enqueueWrite(() => this.writeNoteOrder(noteIds));
     }
 
     if (!this.notes) {
@@ -426,9 +431,9 @@ export class NoteService {
    */
   public deleteNote(noteId: string): void {
     if (this.notesEncryptionEnabled) {
-      this.enqueueEncryptedWrite(() => this.deleteEncryptedNote(noteId));
+      this.enqueueWrite(() => this.deleteEncryptedNote(noteId));
     } else {
-      this.enqueuePlaintextWrite(() => this.deletePlaintextNote(noteId));
+      this.enqueueWrite(() => this.deletePlaintextNote(noteId));
     }
 
     this.notes = this.notes?.filter((note) => note.id !== noteId);
@@ -439,9 +444,9 @@ export class NoteService {
    */
   public deleteAllNotes(): void {
     if (this.notesEncryptionEnabled) {
-      this.enqueueEncryptedWrite(() => this.deleteAllEncryptedNotes());
+      this.enqueueWrite(() => this.deleteAllEncryptedNotes());
     } else {
-      this.enqueuePlaintextWrite(() => this.deleteAllPlaintextNotes());
+      this.enqueueWrite(() => this.deleteAllPlaintextNotes());
     }
 
     this.notes = [];
@@ -591,33 +596,27 @@ export class NoteService {
     };
   }
 
-  private enqueueEncryptedWrite(write: () => Promise<void>): void {
-    this.pendingEncryptedWrites.push(write);
-    if (!this.encryptedWriteQueue) {
-      void this.flushEncryptedWrites().catch((err) => console.error(err));
+  private enqueueWrite(write: () => Promise<void>): void {
+    this.pendingWrites.push(write);
+    if (!this.writeQueue) {
+      void this.flushWrites().catch((err) => console.error(err));
     }
   }
 
-  private flushEncryptedWrites(): Promise<void> {
-    return this.encryptedWriteQueue ??= this.drainEncryptedWrites();
+  private flushWrites(): Promise<void> {
+    return this.writeQueue ??= this.drainWrites();
   }
 
-  private async drainEncryptedWrites(): Promise<void> {
+  private async drainWrites(): Promise<void> {
     try {
-      while (this.pendingEncryptedWrites.length) {
+      while (this.pendingWrites.length) {
         // Keep the failed operation and its successors in memory for retry.
-        await this.pendingEncryptedWrites[0]();
-        this.pendingEncryptedWrites.shift();
+        await this.pendingWrites[0]();
+        this.pendingWrites.shift();
       }
     } finally {
-      this.encryptedWriteQueue = undefined;
+      this.writeQueue = undefined;
     }
-  }
-
-  private enqueuePlaintextWrite(write: () => Promise<void>): void {
-    this.plaintextWriteQueue = this.plaintextWriteQueue.then(write).catch((err) => {
-      console.error(err);
-    });
   }
 
   private async writePlaintextNote(note: NoteType): Promise<void> {

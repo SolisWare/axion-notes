@@ -110,6 +110,33 @@ describe("NoteService plaintext storage", () => {
     await expectPersistedNotes(context, [note]);
   });
 
+  it("keeps failed writes queued and retries them in order before shutdown", async () => {
+    const context = await createContext();
+    const encryption = new EncryptionService();
+    let diskFull = true;
+    const service = new NoteService(
+      context.appDataDir, context.encryptionRecordPath, encryption, new EncryptionKeyService(encryption),
+      async (source, destination) => {
+        if (diskFull) {
+          throw new Error("Disk full");
+        }
+        await fs.promises.rename(source, destination);
+      }
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const note = createNote("retry-note", "Retry", "First", 1);
+    const final = { ...note, content: "Last" };
+    service.setNote(note);
+    service.setNote(final);
+    await expect(service.waitForPendingWrites()).rejects.toThrow("Disk full");
+    expect(service.hasPendingWrites()).toBe(true);
+
+    diskFull = false;
+    await service.waitForPendingWrites();
+    expect(service.hasPendingWrites()).toBe(false);
+    expect(await createService(context).getNotes()).toEqual([final]);
+  });
+
   it("returns an empty library for a missing directory and skips corrupt plaintext notes", async () => {
     const context = await createContext();
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);

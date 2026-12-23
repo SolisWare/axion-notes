@@ -44,6 +44,7 @@ import { RestoreCheckpointService } from "./storage/RestoreCheckpointService";
 import { ClipboardPrivacyService } from "./security/ClipboardPrivacyService";
 import { registerClipboardPrivacyShutdown } from "./security/clipboardPrivacyShutdown";
 import { registerStorageMigrationGuard } from "./storage/StorageMigrationGuard";
+import { registerNoteShutdownGuard } from "./storage/NoteShutdownGuard";
 import { SettingsService } from "./storage/SettingsService";
 
 if (process.env.AXION_NOTES_E2E_USER_DATA_DIR) {
@@ -186,8 +187,9 @@ app.on("ready", async () => {
     getClipboardClearDelayMilliseconds
   );
   clipboardPrivacyService.applyClearDelay(initialSettings.clipboardClearDelay);
-  registerClipboardPrivacyShutdown(clipboardPrivacyService);
   registerStorageMigrationGuard(noteService);
+  const restart = registerNoteShutdownGuard(noteService, settingsService, reopenMainWindow);
+  registerClipboardPrivacyShutdown(clipboardPrivacyService);
   const passwordService = new PasswordService(passwordRecordPath);
   lockStateService = new LockStateService(passwordService, bruteForceProtectionService, lockMarkerService, noteService);
 
@@ -231,6 +233,7 @@ app.on("ready", async () => {
       currentSettings = settings;
     },
     passwordService,
+    restart,
     restoreService,
     restoreCheckpointService,
     restoreStateStorage,
@@ -255,7 +258,9 @@ app.on('window-all-closed', () => {
 
 // On macOS it's common to re-create a window in the app 
 // when the dock icon is clicked and there are no other windows opened.
-app.on('activate', async () => {
+app.on('activate', reopenMainWindow);
+
+async function reopenMainWindow(): Promise<void> {
   if (BrowserWindow.getAllWindows().length === 0) {
     if (!lockStateService || !settingsService) {
       return;
@@ -279,7 +284,7 @@ app.on('activate', async () => {
       splashWindow
     });
   }
-});
+}
 
 function getClipboardClearDelayMilliseconds(clearDelay: number): number {
   const e2eClearDelay = process.env.AXION_NOTES_E2E_CLIPBOARD_CLEAR_DELAY_MS;

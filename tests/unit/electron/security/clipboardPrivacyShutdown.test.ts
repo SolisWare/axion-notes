@@ -23,8 +23,10 @@ describe("clipboard privacy shutdown", () => {
     registerClipboardPrivacyShutdown(clipboardPrivacyService as never);
 
     expect(app.on).toHaveBeenCalledWith("will-quit", expect.any(Function));
-    const handler = vi.mocked(app.on).mock.calls[0][1] as () => void;
-    handler();
+    const handler = vi.mocked(app.on).mock.calls[0][1] as (event: { defaultPrevented: boolean }) => void;
+    handler({ defaultPrevented: true });
+    expect(clipboardPrivacyService.clearTrackedNoteCopy).not.toHaveBeenCalled();
+    handler({ defaultPrevented: false });
 
     expect(clipboardPrivacyService.clearTrackedNoteCopy).toHaveBeenCalledOnce();
   });

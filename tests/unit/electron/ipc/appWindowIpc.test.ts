@@ -10,81 +10,40 @@ import { channels } from "../../../../electron/ipc/channels";
 import { registerAppWindowIpc } from "../../../../electron/ipc/appWindowIpc";
 import { NoteLayoutPreference } from "../../../../src/settings/NoteLayoutPreference";
 
-const {
-  applyMainWindowLayout,
-  exit,
-  fromWebContents,
-  getAllWindows,
-  handlers,
-  relaunch,
-  suppressMainWindowStateSaveOnClose
-} = vi.hoisted(() => ({
+const { applyMainWindowLayout, fromWebContents, handlers, restart } = vi.hoisted(() => ({
   applyMainWindowLayout: vi.fn(),
-  exit: vi.fn(),
   fromWebContents: vi.fn(),
-  getAllWindows: vi.fn<() => BrowserWindow[]>(),
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
-  relaunch: vi.fn(),
-  suppressMainWindowStateSaveOnClose: vi.fn()
+  restart: vi.fn()
 }));
 
 vi.mock("electron", () => ({
-  app: { exit, relaunch },
-  BrowserWindow: { fromWebContents, getAllWindows },
+  BrowserWindow: { fromWebContents },
   ipcMain: { on: vi.fn((channel: string, handler: (...args: unknown[]) => unknown) => handlers.set(channel, handler)) }
 }));
 
-vi.mock("../../../../electron/windows/mainWindowState", () => ({
-  applyMainWindowLayout,
-  suppressMainWindowStateSaveOnClose
-}));
+vi.mock("../../../../electron/windows/mainWindowState", () => ({ applyMainWindowLayout }));
 
 describe("app window IPC", () => {
   beforeEach(() => {
     applyMainWindowLayout.mockReset();
-    exit.mockReset();
     fromWebContents.mockReset();
-    getAllWindows.mockReset();
     handlers.clear();
-    relaunch.mockReset();
-    suppressMainWindowStateSaveOnClose.mockReset();
+    restart.mockReset();
   });
 
-  it("preserves restored main-window state by suppressing saves from every closing app window", async () => {
-    const mainWindow = {} as BrowserWindow;
-    const settingsWindow = {} as BrowserWindow;
-    const lockStateService = { getIsLocked: vi.fn(() => false) };
-    const settingsService = { waitForPendingSettingsWrite: vi.fn().mockResolvedValue(undefined) };
-    getAllWindows.mockReturnValue([mainWindow, settingsWindow]);
-
+  it("forwards ordinary restarts and restored window preferences to the shutdown guard", async () => {
     registerAppWindowIpc({
-      lockStateService,
+      lockStateService: { getIsLocked: () => false },
       mainWindowStateFilePath: "main-window-state.json",
-      settingsService
-    } as never);
-
-    await emit(channels.appWindow.restart, { preserveMainWindowState: true });
-
-    expect(settingsService.waitForPendingSettingsWrite).toHaveBeenCalledOnce();
-    expect(suppressMainWindowStateSaveOnClose).toHaveBeenNthCalledWith(1, mainWindow);
-    expect(suppressMainWindowStateSaveOnClose).toHaveBeenNthCalledWith(2, settingsWindow);
-    expect(relaunch).toHaveBeenCalledOnce();
-    expect(exit).toHaveBeenCalledWith(0);
-  });
-
-  it("allows ordinary restarts to save the current main-window state", async () => {
-    const settingsService = { waitForPendingSettingsWrite: vi.fn().mockResolvedValue(undefined) };
-    registerAppWindowIpc({
-      lockStateService: { getIsLocked: vi.fn(() => false) },
-      mainWindowStateFilePath: "main-window-state.json",
-      settingsService
+      restart
     } as never);
 
     await emit(channels.appWindow.restart);
+    await emit(channels.appWindow.restart, { preserveMainWindowState: true });
 
-    expect(suppressMainWindowStateSaveOnClose).not.toHaveBeenCalled();
-    expect(relaunch).toHaveBeenCalledOnce();
-    expect(exit).toHaveBeenCalledWith(0);
+    expect(restart).toHaveBeenNthCalledWith(1, undefined);
+    expect(restart).toHaveBeenNthCalledWith(2, { preserveMainWindowState: true });
   });
 
   it("closes the requesting window without requiring an unlocked note vault", async () => {
@@ -93,7 +52,7 @@ describe("app window IPC", () => {
     registerAppWindowIpc({
       lockStateService: { getIsLocked: vi.fn(() => true) },
       mainWindowStateFilePath: "main-window-state.json",
-      settingsService: { waitForPendingSettingsWrite: vi.fn() }
+      restart
     } as never);
 
     await emit(channels.appWindow.close);
@@ -107,7 +66,7 @@ describe("app window IPC", () => {
     registerAppWindowIpc({
       lockStateService: { getIsLocked: vi.fn(() => false) },
       mainWindowStateFilePath: "main-window-state.json",
-      settingsService: { waitForPendingSettingsWrite: vi.fn() }
+      restart
     } as never);
 
     await emit(channels.appWindow.setAlwaysOnTop, true);
@@ -121,21 +80,18 @@ describe("app window IPC", () => {
 
   it("does not perform protected window operations while the note vault is locked", async () => {
     const window = { setAlwaysOnTop: vi.fn() };
-    const settingsService = { waitForPendingSettingsWrite: vi.fn() };
     fromWebContents.mockReturnValue(window);
     registerAppWindowIpc({
       lockStateService: { getIsLocked: vi.fn(() => true) },
       mainWindowStateFilePath: "main-window-state.json",
-      settingsService
+      restart
     } as never);
 
     await emit(channels.appWindow.restart);
     await emit(channels.appWindow.setAlwaysOnTop, true);
     await emit(channels.appWindow.setLayout, NoteLayoutPreference.GRID);
 
-    expect(settingsService.waitForPendingSettingsWrite).not.toHaveBeenCalled();
-    expect(relaunch).not.toHaveBeenCalled();
-    expect(exit).not.toHaveBeenCalled();
+    expect(restart).not.toHaveBeenCalled();
     expect(window.setAlwaysOnTop).not.toHaveBeenCalled();
     expect(applyMainWindowLayout).not.toHaveBeenCalled();
   });

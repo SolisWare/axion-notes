@@ -94,6 +94,7 @@ test.describe("Backup restore", () => {
     });
     await expectNotes(desktopApp.page, [archivedNote]);
     await expect(settingsPage.getByRole("button", { name: "Restore checkpoint…" })).toBeVisible();
+    await preventRestartForInspection(desktopApp);
     await settingsPage.getByRole("button", { name: "Restore checkpoint…" }).click();
     await settingsPage.getByRole("dialog", { name: "Restore checkpoint…" }).getByRole("button", { name: "Restore checkpoint…" }).click();
 
@@ -331,7 +332,7 @@ async function configureRestoreArchive(desktopApp: TestElectronApp, archivePath:
 
 async function preventRestartForInspection(desktopApp: TestElectronApp): Promise<void> {
   await desktopApp.app.evaluate(({ app }) => {
-    app.exit = () => undefined;
+    app.prependOnceListener("before-quit", (event) => event.preventDefault());
     app.relaunch = () => undefined;
   });
 }

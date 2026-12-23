@@ -5,6 +5,7 @@
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { registerAppWindowIpc } from "./appWindowIpc";
+import { AppRestartOptions } from "../../src/types/AppRestartOptions";
 import { registerBackupIpc } from "./backupIpc";
 import { registerClipboardIpc } from "./clipboardIpc";
 import { applyMenuSettings, registerMenuIpc, setLockScreenActive, setSecureLockAvailable, setStorageMigrationActive } from "./menuIpc";
@@ -42,6 +43,7 @@ type IpcHandlerOptions = {
   noteService: NoteService;
   onSettingsChange?: (settings: AppSettings) => void;
   passwordService: PasswordService;
+  restart: (options?: AppRestartOptions) => void;
   restoreService: RestoreService;
   restoreCheckpointService: RestoreCheckpointService;
   restoreStateStorage: RestoreStateStorage;
@@ -70,7 +72,7 @@ export function registerIpcHandlers(options: IpcHandlerOptions): void {
   registerAppWindowIpc({
     lockStateService: options.lockStateService,
     mainWindowStateFilePath: options.mainWindowStateFilePath,
-    settingsService: options.settingsService
+    restart: options.restart
   });
   registerSystemThemeIpc();
   registerSecurityIpc({

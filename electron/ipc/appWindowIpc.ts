@@ -4,11 +4,10 @@
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { app, BrowserWindow, ipcMain } from "electron";
+import { BrowserWindow, ipcMain } from "electron";
 import { NoteLayoutPreference } from "../../src/settings/NoteLayoutPreference";
 import { LockStateService } from "../security/LockStateService";
-import { SettingsService } from "../storage/SettingsService";
-import { applyMainWindowLayout, suppressMainWindowStateSaveOnClose } from "../windows/mainWindowState";
+import { applyMainWindowLayout } from "../windows/mainWindowState";
 import { AppRestartOptions } from "../../src/types/AppRestartOptions";
 import { channels } from "./channels";
 import { protectedOn } from "./protectedIpc";
@@ -16,7 +15,7 @@ import { protectedOn } from "./protectedIpc";
 type AppWindowIpcOptions = {
   lockStateService: LockStateService;
   mainWindowStateFilePath: string;
-  settingsService: SettingsService;
+  restart: (options?: AppRestartOptions) => void;
 };
 
 export function registerAppWindowIpc(options: AppWindowIpcOptions): void {
@@ -24,15 +23,8 @@ export function registerAppWindowIpc(options: AppWindowIpcOptions): void {
     BrowserWindow.fromWebContents(event.sender)?.close();
   });
 
-  protectedOn<[AppRestartOptions?]>(channels.appWindow.restart, options, async (event, restartOptions) => {
-    await options.settingsService.waitForPendingSettingsWrite();
-
-    if (restartOptions?.preserveMainWindowState) {
-      BrowserWindow.getAllWindows().forEach((window) => suppressMainWindowStateSaveOnClose(window));
-    }
-
-    app.relaunch();
-    app.exit(0);
+  protectedOn<[AppRestartOptions?]>(channels.appWindow.restart, options, (_, restartOptions) => {
+    options.restart(restartOptions);
   });
 
   protectedOn<[boolean]>(channels.appWindow.setAlwaysOnTop, options, (event, enabled) => {

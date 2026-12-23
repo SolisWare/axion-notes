@@ -73,6 +73,18 @@ test.describe("Note encryption", () => {
     await desktopApp.page.locator("#unlock-password").fill(password);
     await desktopApp.page.getByRole("button", { name: "Unlock notes" }).click();
     await expectNotes(desktopApp.page, ["Revision 10"]);
+
+    await desktopApp.page.evaluate(async () => {
+      const [note] = await window.api.storage.getNotes();
+      for (let revision = 11; revision <= 20; revision++) {
+        window.api.storage.setNote({ ...note, title: `Revision ${revision}` });
+      }
+    });
+    await desktopApp.close();
+    desktopApp = await launchTestElectronApp(userDataDir);
+    await desktopApp.page.locator("#unlock-password").fill(password);
+    await desktopApp.page.getByRole("button", { name: "Unlock notes" }).click();
+    await expectNotes(desktopApp.page, ["Revision 20"]);
   });
 });
 

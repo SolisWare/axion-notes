@@ -296,6 +296,8 @@
   "passwordStrength": "Password strength",
   "pinNote": "Pin note",
   "quitAnyway": "Quit Anyway",
+  "quitSaveFailedTitle": "Couldn't save changes",
+  "quitSaveFailed": "Axion Notes stayed open because some changes couldn't be saved. Check your available disk space and folder permissions, then try again.",
   "requirePasswordDelay": "Require password",
   "requiresRestart": "(Requires restart)",
   "restartNow": "Restart Now",

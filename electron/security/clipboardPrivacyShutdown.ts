@@ -11,7 +11,9 @@ import { ClipboardPrivacyService } from "./ClipboardPrivacyService";
  * Clears a pending Axion Notes clipboard copy only when Electron is actually exiting.
  */
 export function registerClipboardPrivacyShutdown(clipboardPrivacyService: ClipboardPrivacyService): void {
-  app.on("will-quit", () => {
-    clipboardPrivacyService.clearTrackedNoteCopy();
+  app.on("will-quit", (event) => {
+    if (!event.defaultPrevented) {
+      clipboardPrivacyService.clearTrackedNoteCopy();
+    }
   });
 }
