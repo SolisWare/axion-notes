@@ -454,5 +454,8 @@
   "weakPasswordWarning": "Det här lösenordet kan vara lätt att gissa. Om kryptering av anteckningar är aktiverad ger ett svagt lösenord sämre skydd och kan göra det lättare för en angripare att komma åt lagrade anteckningar. Du kan ändå använda det, men en längre lösenfras eller ett mindre förutsägbart lösenord är säkrare.",
   "websiteLinkHelp": "Besök SolisWare för de senaste produktuppdateringarna, nedladdningarna och mer från teamet.",
   "welcomeIntro": "Ha dina snabba tankar nära till hands, i ordning och redo när du behöver dem.",
-  "welcomeToApp": "Välkommen till Axion Notes"
+  "welcomeToApp": "Välkommen till Axion Notes",
+  "securingNotes": "Säkrar anteckningar",
+  "secureLockSavingChanges": "Sparar återstående ändringar innan dina anteckningar låses på ett säkert sätt.",
+  "secureLockFailed": "Säkert lås kunde inte slutföras. Ej sparade ändringar kan fortfarande finnas i minnet. Låt Axion Notes vara öppet, kontrollera tillgängligt diskutrymme och försök med säkert lås igen."
 }
