@@ -45,6 +45,7 @@ export class LockStateService {
   private isNotesEncryptionEnabled = false;
   private isLockScreenEnabled = false;
   private isLocking = false;
+  private pendingSecureLock: Promise<boolean> | undefined;
   private isLockOnSystemSleepEnabled = true;
   private lockScreenIdleTimeout = LockScreenIdleTimeout.TEN_MINUTES;
   private idleLockInterval: NodeJS.Timeout | undefined;
@@ -254,10 +255,12 @@ export class LockStateService {
   }
 
   /**
-   * Locks the app and clears decrypted note/key material from memory.
+   * Blocks renderer access first, then finishes encrypted saves before clearing
+   * decrypted notes and the key. A failed save leaves the screen locked and
+   * the in-memory edits available for another Secure Lock attempt.
    */
   public async secureLock(): Promise<boolean> {
-    if (this.noteService.getIsStorageMigrationInProgress()) {
+    if (this.pendingSecureLock || this.noteService.getIsStorageMigrationInProgress()) {
       return false;
     }
 
@@ -269,18 +272,22 @@ export class LockStateService {
       return false;
     }
 
-    if (this.isLocked) {
-      this.noteService.clearPlaintextCache();
-      return true;
+    this.pendingSecureLock = this.finishSecureLock();
+    try {
+      return await this.pendingSecureLock;
+    } finally {
+      this.pendingSecureLock = undefined;
+    }
+  }
+
+  private async finishSecureLock(): Promise<boolean> {
+    if (!this.isLocked && !await this.lock()) {
+      return false;
     }
 
-    const didLock = await this.lock();
-
-    if (didLock) {
-      this.noteService.clearPlaintextCache();
-    }
-
-    return didLock;
+    await this.noteService.waitForPendingWrites();
+    this.noteService.clearPlaintextCache();
+    return true;
   }
 
   /**
@@ -290,6 +297,10 @@ export class LockStateService {
    * @returns Unlock result status for the renderer.
    */
   public async unlock(password: string): Promise<UnlockResult> {
+    if (this.pendingSecureLock) {
+      // A failed save must not prevent the owner from accessing cached edits.
+      await this.pendingSecureLock.catch(() => false);
+    }
     if (this.isRecoveryRequired) {
       return {
         status: UnlockResultStatus.RECOVERY_REQUIRED

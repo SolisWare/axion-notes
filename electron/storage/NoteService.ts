@@ -51,7 +51,8 @@ export class NoteService {
   private notesEncryptionEnabled = false;
   private encryptionRecord: EncryptionRecord | undefined;
   private encryptedManifest: EncryptedNoteManifest | undefined;
-  private encryptedWriteQueue: Promise<void> = Promise.resolve();
+  private readonly pendingEncryptedWrites: Array<() => Promise<void>> = [];
+  private encryptedWriteQueue: Promise<void> | undefined;
   private plaintextWriteQueue: Promise<void> = Promise.resolve();
   private masterKey: Uint8Array | undefined;
   private storageMigrationInProgress = false;
@@ -242,6 +243,7 @@ export class NoteService {
       }
     }
 
+    await this.waitForPendingWrites();
     const notes = await this.getNotes();
 
     this.setStorageMigrationInProgress(true);
@@ -328,11 +330,14 @@ export class NoteService {
   }
 
   /**
-   * Waits until all note changes already accepted by this service are written.
+   * Waits for accepted changes, retrying any previously failed encrypted writes
+   * in order. Rejects if an encrypted write fails so the key stays available.
    */
   public async waitForPendingWrites(): Promise<void> {
     await this.plaintextWriteQueue;
-    await this.encryptedWriteQueue;
+    if (this.pendingEncryptedWrites.length) {
+      await this.flushEncryptedWrites();
+    }
   }
 
   /**
@@ -340,8 +345,7 @@ export class NoteService {
    * Encrypted libraries require their current password when they are locked.
    */
   public async replaceNotes(notes: NoteType[], password?: string, onProgress?: NoteProcessingProgressListener): Promise<void> {
-    await this.plaintextWriteQueue;
-    await this.encryptedWriteQueue;
+    await this.waitForPendingWrites();
 
     if (!this.notesEncryptionEnabled) {
       await this.writePlaintextLayoutToStaging(notes, undefined, undefined, onProgress);
@@ -588,17 +592,30 @@ export class NoteService {
   }
 
   private enqueueEncryptedWrite(write: () => Promise<void>): void {
-    this.encryptedWriteQueue = this.enqueueWrite(this.encryptedWriteQueue, write);
+    this.pendingEncryptedWrites.push(write);
+    if (!this.encryptedWriteQueue) {
+      void this.flushEncryptedWrites().catch((err) => console.error(err));
+    }
+  }
+
+  private flushEncryptedWrites(): Promise<void> {
+    return this.encryptedWriteQueue ??= this.drainEncryptedWrites();
+  }
+
+  private async drainEncryptedWrites(): Promise<void> {
+    try {
+      while (this.pendingEncryptedWrites.length) {
+        // Keep the failed operation and its successors in memory for retry.
+        await this.pendingEncryptedWrites[0]();
+        this.pendingEncryptedWrites.shift();
+      }
+    } finally {
+      this.encryptedWriteQueue = undefined;
+    }
   }
 
   private enqueuePlaintextWrite(write: () => Promise<void>): void {
-    this.plaintextWriteQueue = this.enqueueWrite(this.plaintextWriteQueue, write);
-  }
-
-  private enqueueWrite(queue: Promise<void>, write: () => Promise<void>): Promise<void> {
-    const nextWrite = queue.then(write);
-
-    return nextWrite.catch((err) => {
+    this.plaintextWriteQueue = this.plaintextWriteQueue.then(write).catch((err) => {
       console.error(err);
     });
   }
@@ -655,8 +672,9 @@ export class NoteService {
       path.join(this.getEncryptedNotesDirPath(), nextManifest.files[note.id]),
       JSON.stringify(this.encryptNote(note))
     );
-    await this.writeEncryptedManifest(nextManifest, this.masterKey);
+    // Reuse the same encrypted file if publishing its manifest needs a retry.
     this.encryptedManifest = nextManifest;
+    await this.writeEncryptedManifest(nextManifest, this.masterKey);
   }
 
   private async writeEncryptedNoteOrder(noteIds: string[]): Promise<void> {

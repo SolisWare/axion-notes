@@ -144,6 +144,28 @@ describe("LockStateService lifecycle", () => {
     expect(context.noteService.clearPlaintextCache).toHaveBeenCalledOnce();
   });
 
+  it("blocks access during a slow save and serializes unlocking behind Secure Lock", async () => {
+    const context = createContext({ noteService: { hasEncryptionRecord: true, hasPlaintextCache: true } });
+    context.service.applySettings({ ...defaultAppSettings, notesEncryptionEnabled: true });
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => { finishSave = resolve; });
+    context.noteService.waitForPendingWrites.mockReturnValueOnce(saving);
+
+    const locking = context.service.secureLock();
+    await vi.waitFor(() => expect(context.noteService.waitForPendingWrites).toHaveBeenCalledOnce());
+    expect(context.service.getIsLocked()).toBe(true);
+    await expect(context.service.secureLock()).resolves.toBe(false);
+    const unlocking = context.service.unlock("password");
+    expect(context.noteService.unlockEncryption).not.toHaveBeenCalled();
+    expect(context.noteService.clearPlaintextCache).not.toHaveBeenCalled();
+
+    finishSave();
+    await expect(locking).resolves.toBe(true);
+    await expect(unlocking).resolves.toEqual({ status: UnlockResultStatus.UNLOCKED });
+    expect(context.noteService.clearPlaintextCache).toHaveBeenCalledBefore(context.noteService.unlockEncryption);
+    expect(context.service.getIsLocked()).toBe(false);
+  });
+
   it("honors the close-window password grace period before requiring a lock again", async () => {
     const context = createContext({
       passwordService: {
@@ -248,6 +270,7 @@ function createContext(options: ContextOptions = {}) {
   const noteService = {
     applyEncryptionSetting: vi.fn(),
     clearPlaintextCache: vi.fn(),
+    waitForPendingWrites: vi.fn(async (): Promise<void> => undefined),
     getIsStorageMigrationInProgress: vi.fn(() => options.noteService?.getIsStorageMigrationInProgress ?? false),
     hasEncryptionRecord: vi.fn(async () => options.noteService?.hasEncryptionRecord ?? false),
     hasPlaintextCache: vi.fn(() => options.noteService?.hasPlaintextCache ?? false),

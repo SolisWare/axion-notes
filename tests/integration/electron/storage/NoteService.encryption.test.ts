@@ -7,7 +7,12 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BruteForceProtectionService } from "../../../../electron/security/BruteForceProtectionService";
+import { LockMarkerService } from "../../../../electron/security/LockMarkerService";
+import { LockStateService } from "../../../../electron/security/LockStateService";
+import { PasswordService } from "../../../../electron/security/PasswordService";
+import { defaultAppSettings } from "../../../../src/settings/defaultSettings";
 import { EncryptionKeyService } from "../../../../electron/security/EncryptionKeyService";
 import { EncryptionService } from "../../../../electron/security/EncryptionService";
 import { NoteService } from "../../../../electron/storage/NoteService";
@@ -18,10 +23,70 @@ const password = "correct horse battery staple";
 const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(temporaryDirectories.splice(0).map((directory) => fs.promises.rm(directory, { force: true, recursive: true })));
 });
 
 describe("NoteService encrypted storage", () => {
+  it("persists rapid edits, deletions and order before Secure Lock releases the key", async () => {
+    const context = await createEncryptedContext();
+    const writtenFiles: string[] = [];
+    const service = createService(context, async (source, destination) => {
+      writtenFiles.push(await fs.promises.readFile(source, "utf8"));
+      await fs.promises.rename(source, destination);
+    });
+    const lock = await createUnlockedVault(context, service);
+    const [first, second] = context.notes;
+    const added = { ...first, id: "new-private-id", content: "private addition" };
+    for (let revision = 1; revision <= 10; revision++) {
+      service.setNote({ ...first, title: `Private revision ${revision}` });
+    }
+    service.setNote(added);
+    service.deleteNote(second.id);
+    service.setNoteOrder([added.id, first.id]);
+
+    await expect(lock.secureLock()).resolves.toBe(true);
+    expect(service.hasPlaintextCache()).toBe(false);
+    expect(service.isEncryptionUnlocked()).toBe(false);
+    expect(writtenFiles.length).toBeGreaterThan(10);
+    for (const contents of [...writtenFiles, await readTree(context.rootDir)]) {
+      expect(contents).not.toMatch(/Private revision|private addition|new-private-id|sensitive checklist item/);
+    }
+    const restarted = createService(context);
+    restarted.applyEncryptionSetting(true);
+    await restarted.unlockEncryption(password);
+    expect(await restarted.getNotes()).toEqual([added, { ...first, title: "Private revision 10" }]);
+  });
+
+  it("retains edits on manifest failure and retries them in order from the lock screen", async () => {
+    const context = await createEncryptedContext();
+    let diskFull = true;
+    const service = createService(context, async (source, destination) => {
+      if (diskFull && destination.endsWith("notes.manifest")) {
+        throw new Error("Disk full");
+      }
+      await fs.promises.rename(source, destination);
+    });
+    const lock = await createUnlockedVault(context, service);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const note = { ...context.notes[0], id: "new-note", title: "First version" };
+    service.setNote(note);
+    service.setNote({ ...note, title: "Final version" });
+    await expect(lock.secureLock()).rejects.toThrow("Disk full");
+    expect(lock.getIsLocked()).toBe(true);
+    expect(service.hasPlaintextCache()).toBe(true);
+    expect(await readTree(context.rootDir)).not.toContain("First version");
+
+    diskFull = false;
+    await expect(lock.secureLock()).resolves.toBe(true);
+    expect(service.hasPlaintextCache()).toBe(false);
+    expect(await fs.promises.readdir(path.join(context.appDataDir, "notes"))).toHaveLength(context.notes.length + 1);
+    const restarted = createService(context);
+    restarted.applyEncryptionSetting(true);
+    await restarted.unlockEncryption(password);
+    expect(await restarted.getNotes()).toEqual([...context.notes, { ...note, title: "Final version" }]);
+  });
+
   it("replaces a plaintext note library through a verified staging layout", async () => {
     const context = await createContext();
     await writePlaintextNotes(context.appDataDir, createNotes());
@@ -222,14 +287,28 @@ async function createContext(): Promise<TestContext> {
   };
 }
 
-function createService(context: TestContext): NoteService {
+async function createUnlockedVault(context: TestContext, service: NoteService): Promise<LockStateService> {
+  const lock = new LockStateService(
+    new PasswordService(path.join(context.rootDir, "password.json")),
+    new BruteForceProtectionService(path.join(context.rootDir, "attempts.json")),
+    new LockMarkerService(path.join(context.rootDir, ".lock")),
+    service
+  );
+  lock.applySettings({ ...defaultAppSettings, notesEncryptionEnabled: true });
+  service.applyEncryptionSetting(true);
+  await service.unlockEncryption(password);
+  return lock;
+}
+
+function createService(context: TestContext, renamePath?: (source: string, destination: string) => Promise<void>): NoteService {
   const encryptionService = new EncryptionService();
 
   return new NoteService(
     context.appDataDir,
     context.encryptionRecordPath,
     encryptionService,
-    new EncryptionKeyService(encryptionService)
+    new EncryptionKeyService(encryptionService),
+    renamePath
   );
 }
 

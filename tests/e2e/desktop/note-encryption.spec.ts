@@ -52,6 +52,27 @@ test.describe("Note encryption", () => {
     await desktopApp.page.locator("#unlock-password").fill(password);
     await desktopApp.page.getByRole("button", { name: "Unlock notes" }).click();
     await expectNotes(desktopApp.page, [noteTitle]);
+
+    await desktopApp.page.evaluate(async () => {
+      const [note] = await window.api.storage.getNotes();
+      for (let revision = 1; revision <= 10; revision++) {
+        window.api.storage.setNote({ ...note, title: `Revision ${revision}` });
+      }
+    });
+    await desktopApp.app.evaluate(({ Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById("secureLock");
+      if (!item?.enabled) {
+        throw new Error("Secure Lock is unavailable.");
+      }
+      item.click(undefined as never, undefined as never, undefined as never);
+    });
+    await expect(desktopApp.page.getByRole("heading", { name: "Your notes are locked" })).toBeVisible();
+    await expect.poll(() => desktopApp!.app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("secureLock")?.enabled
+    )).toBe(false);
+    await desktopApp.page.locator("#unlock-password").fill(password);
+    await desktopApp.page.getByRole("button", { name: "Unlock notes" }).click();
+    await expectNotes(desktopApp.page, ["Revision 10"]);
   });
 });
 

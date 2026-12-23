@@ -12,6 +12,7 @@ type AppEventHandler = (...args: never[]) => unknown;
 const mocks = vi.hoisted(() => ({
   appEvents: new Map<string, AppEventHandler[]>(),
   appQuit: vi.fn(),
+  showErrorBox: vi.fn(),
   appSetAboutPanelOptions: vi.fn(),
   appSetPath: vi.fn(),
   closeNoteWindows: vi.fn(),
@@ -64,6 +65,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({
+  dialog: { showErrorBox: mocks.showErrorBox },
   app: {
     dock: { setIcon: mocks.setIcon },
     getLocale: mocks.getLocale,
@@ -124,6 +126,7 @@ vi.mock("../../../electron/utils/appIcon", () => ({
 }));
 
 vi.mock("../../../electron/utils/electronI18n", () => ({
+  translate: (key: string) => key,
   setElectronLanguage: mocks.setElectronLanguage
 }));
 
@@ -343,6 +346,17 @@ describe("Electron application bootstrap", () => {
     await Promise.resolve();
 
     expect(liveWindow.webContents.send).not.toHaveBeenCalled();
+  });
+
+  it("warns about unsaved changes without reporting Secure Lock success on write failure", async () => {
+    await emitAppEvent("ready");
+    const send = vi.fn();
+    mocks.getAllWindows.mockReturnValue([{ webContents: { isDestroyed: () => false, send } }]);
+    mocks.lockStateService.secureLock.mockRejectedValueOnce(new Error("Disk full"));
+
+    mocks.menuOptions?.onSecureLock();
+    await vi.waitFor(() => expect(mocks.showErrorBox).toHaveBeenCalledWith("secureLock", "secureLockFailed"));
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("does not recreate a window before startup has initialized its services", async () => {

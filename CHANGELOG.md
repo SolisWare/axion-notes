@@ -9,6 +9,9 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Improved Polish translation
 - Standardized horizontal spacing across Settings pages
 
+### Fixed
+- Fixed a bug that could lose recent edits when Secure Lock cleared the encryption key before notes finished saving
+
 ### Security
 - Added a CI dependency audit gate that blocks builds with high or critical vulnerabilities
 - Updated Vite and transitive dependencies to resolve vulnerabilities in development, testing, and desktop packaging tools

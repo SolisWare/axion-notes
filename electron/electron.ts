@@ -4,7 +4,7 @@
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { app, BrowserWindow, Menu, session } from "electron";
+import { app, BrowserWindow, dialog, Menu, session } from "electron";
 import * as path from "path";
 import { createMenubar } from "./menu";
 import { channels } from "./ipc/channels";
@@ -20,7 +20,7 @@ import { closeSettingsWindow } from "./windows/createSettingsWindow";
 import { createSplashWindow } from "./windows/createSplashWindow";
 import { getAppIconPath } from "./utils/appIcon";
 import { registerIpcHandlers } from "./ipc/registerIpcHandlers";
-import { setElectronLanguage } from "./utils/electronI18n";
+import { setElectronLanguage, translate } from "./utils/electronI18n";
 import { AppSettings } from "../src/settings/AppSettings";
 import { NoteLayoutPreference } from "../src/settings/NoteLayoutPreference";
 import { defaultAppSettings } from "../src/settings/defaultSettings";
@@ -139,6 +139,7 @@ function installApplicationMenu(): void {
         });
       }).catch((err) => {
         console.warn("Failed to securely lock notes from menu:", err);
+        dialog.showErrorBox(translate("secureLock"), translate("secureLockFailed"));
       });
     }
   }));
