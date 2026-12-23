@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare.
+ * Copyright (c) 2026 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -298,7 +298,7 @@ function LockScreen(props: LockScreenProps) {
       </div>
       <div className={styles.footer}>
         <Typography variant="caption" component="p">Axion Notes {version}</Typography>
-        <Typography variant="caption" component="p">Copyright © 2023-2026 SolisWare.</Typography>
+        <Typography variant="caption" component="p">Copyright © 2023-2026 SolisWare and contributors.</Typography>
       </div>
     </main>
   );

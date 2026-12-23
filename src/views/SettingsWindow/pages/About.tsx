@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare.
+ * Copyright (c) 2026 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -71,7 +71,7 @@ function About(props: AboutProps) {
             {t("version", { version: getVersionLabel() })}
           </Typography>
           <Typography className={classes.text} variant="body2">
-            Copyright © 2023-{new Date().getFullYear()} SolisWare.
+            Copyright © 2023-{new Date().getFullYear()} SolisWare and contributors.
           </Typography>
           <Typography className={classes.text} variant="body2">
             {t("rightsReserved")}

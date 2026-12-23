@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare.
+ * Copyright (c) 2026 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -49,7 +49,7 @@ describe("About", () => {
 
     expect(screen.getByText("Axion Notes")).toBeVisible();
     expect(screen.getByText("Version 9.8.7")).toBeVisible();
-    expect(screen.getByText(`Copyright © 2023-${new Date().getFullYear()} SolisWare.`)).toBeVisible();
+    expect(screen.getByText(`Copyright © 2023-${new Date().getFullYear()} SolisWare and contributors.`)).toBeVisible();
     expect(screen.getByText("All rights reserved.")).toBeVisible();
     expect(container.querySelector("img")).toHaveAttribute("alt", "");
   });

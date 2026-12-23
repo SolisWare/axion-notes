@@ -87,7 +87,7 @@ test.describe("Web toolbar", () => {
 
       await expect(page.getByRole("heading", { name: "About", exact: true })).toBeVisible();
       await expect(page.getByText(/^Version \d+\.\d+\.\d+(?:-[\w.-]+)?(?: \([^)]+\))?$/)).toBeVisible();
-      await expect(page.getByText(/Copyright © 2023-\d{4} SolisWare\./)).toBeVisible();
+      await expect(page.getByText(/Copyright © 2023-\d{4} SolisWare and contributors\./)).toBeVisible();
       await expect(page.getByText("All rights reserved.")).toBeVisible();
     });
 

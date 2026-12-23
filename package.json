@@ -20,7 +20,7 @@
     "appId": "com.solisware.axion-notes",
     "productName": "Axion Notes",
     "icon": "public/axion_notes_icon1024.png",
-    "copyright": "Copyright © 2023-2026 ${author}",
+    "copyright": "Copyright © 2023-2026 ${author} and contributors.",
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "public/axion_notes_icon.icns"

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare.
+ * Copyright (c) 2026 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -68,7 +68,7 @@ function LicenseWindow(props: LicenseWindowProps) {
           MIT License
         </Typography>
         <Typography className={classes.body} variant="body2" style={{ fontWeight: "600" }}>
-          Copyright (c) 2023 - present SolisWare
+          Copyright (c) 2023 - present SolisWare and contributors.
         </Typography>
         <br />
         <Typography className={classes.body} variant="body2">
