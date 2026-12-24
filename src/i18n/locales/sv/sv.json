@@ -457,5 +457,16 @@
   "welcomeToApp": "Välkommen till Axion Notes",
   "securingNotes": "Säkrar anteckningar",
   "secureLockSavingChanges": "Sparar återstående ändringar innan dina anteckningar låses på ett säkert sätt.",
-  "secureLockFailed": "Säkert lås kunde inte slutföras. Ej sparade ändringar kan fortfarande finnas i minnet. Låt Axion Notes vara öppet, kontrollera tillgängligt diskutrymme och försök med säkert lås igen."
+  "secureLockFailed": "Säkert lås kunde inte slutföras. Ej sparade ändringar kan fortfarande finnas i minnet. Låt Axion Notes vara öppet, kontrollera tillgängligt diskutrymme och försök med säkert lås igen.",
+  "quitSaveFailedTitle": "Kunde inte spara ändringar",
+  "quitSaveFailed": "Kontrollera tillgängligt diskutrymme och mappbehörigheter. Om du avslutar utan att spara går osparade ändringar förlorade permanent.",
+  "restartSaveFailed": "Kontrollera tillgängligt diskutrymme och mappbehörigheter. Om du startar om utan att spara kommer osparade ändringar att gå förlorade permanent.",
+  "retry": "Försök igen",
+  "restartAnyway": "Starta om ändå",
+  "quitWithoutSaving": "Avsluta utan att spara?",
+  "restartWithoutSaving": "Starta om utan att spara?",
+  "discardUnsavedChangesWarning": "Alla osparade ändringar går permanent förlorade. Detta går inte att ångra.",
+  "savingChanges": "Sparar ändringar",
+  "savingBeforeQuit": "Vänligen vänta medan dina anteckningar sparas innan du stänger.",
+  "savingBeforeRestart": "Vänligen vänta medan dina anteckningar sparas innan du startar om."
 }
