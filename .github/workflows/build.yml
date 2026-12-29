@@ -15,22 +15,30 @@ on:
 jobs:
   audit-dependencies:
     name: Check dependency vulnerabilities
-    if: startsWith(github.ref, 'refs/tags/release-tag/')
     runs-on: ubuntu-latest
     steps:
+      # Skipping the whole job also skips downstream tests and packaging.
+      - name: Explain why the audit is skipped
+        if: "!startsWith(github.ref, 'refs/tags/release-tag/')"
+        run: echo "Dependency audits run only on release tags."
+
       - name: Checkout
+        if: startsWith(github.ref, 'refs/tags/release-tag/')
         uses: actions/checkout@v4
 
       - name: Setup Node.js
+        if: startsWith(github.ref, 'refs/tags/release-tag/')
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        if: startsWith(github.ref, 'refs/tags/release-tag/')
         run: npm ci
 
       - name: Check for high or critical dependency vulnerabilities
+        if: startsWith(github.ref, 'refs/tags/release-tag/')
         run: npm audit --audit-level=high
 
   metadata:
@@ -55,9 +63,6 @@ jobs:
 
   build:
     needs: [audit-dependencies, metadata]
-    if: >-
-      always() && needs.metadata.result == 'success' &&
-      (needs.audit-dependencies.result == 'success' || needs.audit-dependencies.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
