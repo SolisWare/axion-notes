@@ -9,7 +9,7 @@ import { NoteType } from "../../types/NoteType";
 import { NotesChangeEvent } from "../../types/NotesChangeEvent";
 import { NotesWithAccessState } from "../../types/NotesWithAccessState";
 import i18n from "../../i18n/i18n";
-import { deleteAllNotes, deleteNote, getNotes, setNote, setNoteOrder } from "./noteStorage";
+import { deleteAllNotes, deleteNote, getNotes, keepPendingNote, setNote, setNoteOrder } from "./noteStorage";
 
 type NotesChangeListener = (event: NotesChangeEvent) => void;
 
@@ -40,13 +40,11 @@ export const storageApi = {
   setNote: (note: NoteType) => {
     try {
       setNote(note);
-      notifyNotesChange({
-        type: "setNote",
-        note
-      });
     } catch (err) {
+      keepPendingNote(note);
       console.error("Failed to save browser note:", err);
     }
+    notifyNotesChange({ type: "setNote", note });
   },
 
   setNoteOrder: (noteIds: string[]) => {

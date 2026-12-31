@@ -45,6 +45,42 @@ test.describe("Web note window dialog", () => {
     await expect(page.locator(".ProseMirror")).toHaveText(updatedContent);
   });
 
+  test("warns about unsaved edits and retries the latest version after storage recovers", async ({ page }) => {
+    await openNotesView(page);
+    await page.getByRole("button", { name: "New note" }).click();
+    const title = page.getByPlaceholder("Title", { exact: true });
+    await title.fill(noteTitle);
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      sessionStorage.setItem("simulateQuotaError", "true");
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("solisware.axion-notes.notes.") && sessionStorage.getItem("simulateQuotaError")) {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        }
+        setItem.call(this, key, value);
+      };
+    });
+
+    await title.click({ button: "right" });
+    await page.getByText("Open in new window", { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Note" });
+    await dialog.getByPlaceholder("Title").fill("Unsaved edit");
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(title).toHaveValue("Unsaved edit");
+    await title.fill("Latest edit");
+    const retry = page.getByRole("button", { name: "Retry" });
+    await retry.click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).resolves.toBe(false);
+
+    await page.evaluate(() => sessionStorage.removeItem("simulateQuotaError"));
+    await retry.click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await page.reload();
+    await expect(title).toHaveValue("Latest edit");
+  });
+
   test("reorders and recolours notes through the context menu", async ({ page }) => {
     const firstTitle = "First context note";
     const secondTitle = "Second context note";

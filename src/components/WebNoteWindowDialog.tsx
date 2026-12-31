@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { AppSettings } from "../settings/AppSettings";
 import { SystemTheme } from "../theme/SystemTheme";
 import NoteWindow from "../views/NoteWindow/NoteWindow";
+import WebNoteSaveError from "./WebNoteSaveError";
 import styles from "./WebNoteWindowDialog.module.css";
 
 type WebNoteWindowDialogProps = {
@@ -37,6 +38,7 @@ function WebNoteWindowDialog(props: WebNoteWindowDialogProps) {
         className: styles.dialogPaper
       }}
     >
+      {shouldRenderNoteWindow && <WebNoteSaveError />}
       <DialogContent className={styles.content}>
         {shouldRenderNoteWindow && (
           <NoteWindow

@@ -8,6 +8,7 @@ import { CssBaseline, Theme } from "@mui/material";
 import { ThemeProvider } from "@mui/system";
 import { useTranslation } from "react-i18next";
 import WebNoteWindowDialog from "../../components/WebNoteWindowDialog";
+import WebNoteSaveError from "../../components/WebNoteSaveError";
 import WebSettingsDialog from "../../components/WebSettingsDialog";
 import WebToolbar from "../../components/WebToolbar";
 import NoteSelectionToolbar from "../../components/NoteSelectionToolbar";
@@ -869,6 +870,7 @@ function MainWindow(props: MainWindowProps) {
                            open={isSettingsDialogOpen}
                            onClose={() => setSettingsDialogOpen(false)}
                            onAppSettingsChange={props.onAppSettingsChange} />
+        {!UserAgent.isElectron && webNoteWindowNoteId === null && <WebNoteSaveError isSelectionMode={isSelectionMode} />}
         {!UserAgent.isElectron && (
           <WebNoteWindowDialog
             theme={props.theme}

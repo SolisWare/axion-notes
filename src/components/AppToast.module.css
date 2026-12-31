@@ -24,3 +24,35 @@
   text-align: center;
   transform: translateX(-50%);
 }
+
+.error {
+  --toast-background: #c62828;
+  --toast-text: #fff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(620px, calc(100vw - 36px));
+  border-radius: 24px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  max-width: 40%;
+}
+
+.action:hover,
+.action:focus-visible {
+  background: var(--toast-text);
+  color: var(--toast-background);
+}

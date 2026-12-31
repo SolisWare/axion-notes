@@ -6,11 +6,14 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { replaceBrowserNotes, storageApi } from "../../../../src/browser/storage/storageApi";
+import { getPendingNotes, hasPendingNotes } from "../../../../src/browser/storage/noteStorage";
 import { NoteAccessStatus } from "../../../../src/types/NoteAccessStatus";
 import { NoteType } from "../../../../src/types/NoteType";
 import { NoteColorKey } from "../../../../src/theme/NoteColors";
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  storageApi.deleteAllNotes();
   localStorage.clear();
 });
 
@@ -38,6 +41,59 @@ describe("browser storage API integration", () => {
     await expect(storageApi.getNotes()).resolves.toEqual([firstNote]);
   });
 
+  it("keeps the latest failed edits until each note saves successfully", async () => {
+    const first = createNote("note-1", "First");
+    const second = createNote("note-2", "Second");
+    storageApi.setNote(first);
+    const updated = { ...first, title: "Latest edit" };
+    const writes = failStorageWrites();
+
+    storageApi.setNote({ ...first, title: "Earlier edit" });
+    storageApi.setNote(second);
+    storageApi.setNote(updated);
+    await expect(storageApi.getNotes()).resolves.toEqual([updated, second]);
+    expect(getPendingNotes()).toEqual([updated, second]);
+
+    writes.mockRestore();
+    storageApi.setNote(second);
+    expect(getPendingNotes()).toEqual([updated]);
+    storageApi.setNote(updated);
+    expect(hasPendingNotes()).toBe(false);
+    await expect(storageApi.getNotes()).resolves.toEqual([updated, second]);
+  });
+
+  it("keeps a new note pending if only the index write fails", async () => {
+    const note = createNote("note-1", "New");
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const writes = vi.spyOn(Storage.prototype, "setItem")
+      .mockImplementationOnce((key, value) => setItem.call(localStorage, key, value))
+      .mockImplementationOnce(() => { throw new DOMException("Storage full", "QuotaExceededError"); });
+
+    storageApi.setNote(note);
+    expect(getPendingNotes()).toEqual([note]);
+    await expect(storageApi.getNotes()).resolves.toEqual([note]);
+
+    writes.mockRestore();
+    storageApi.setNote(note);
+    expect(hasPendingNotes()).toBe(false);
+    await expect(storageApi.getNotes()).resolves.toEqual([note]);
+  });
+
+  it("drops pending edits when notes are deleted or replaced", () => {
+    const first = createNote("note-1", "First");
+    const second = createNote("note-2", "Second");
+    const writes = failStorageWrites();
+    storageApi.setNote(first);
+    storageApi.setNote(second);
+    writes.mockRestore();
+
+    storageApi.deleteNote(first.id);
+    expect(getPendingNotes()).toEqual([second]);
+    replaceBrowserNotes([first]);
+    expect(hasPendingNotes()).toBe(false);
+  });
+
   it("replaces notes through the storage layer and reports available access", async () => {
     const notes = [createNote("note-1", "First"), createNote("note-2", "Second")];
     const listener = vi.fn();
@@ -56,6 +112,13 @@ describe("browser storage API integration", () => {
     unsubscribe();
   });
 });
+
+function failStorageWrites() {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  return vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("Storage full", "QuotaExceededError");
+  });
+}
 
 function createNote(id: string, title: string): NoteType {
   const createdOn = new Date("2026-11-18T12:00:00.000Z");

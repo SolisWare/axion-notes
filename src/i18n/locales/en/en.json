@@ -300,6 +300,7 @@
   "quitSaveFailed": "Check your available disk space and folder permissions. Quitting without saving will permanently discard unsaved changes.",
   "restartSaveFailed": "Check your available disk space and folder permissions. Restarting without saving will permanently discard unsaved changes.",
   "retry": "Retry",
+  "browserNoteSaveFailed": "Couldn't save changes in this browser. Keep this tab open and try again.",
   "restartAnyway": "Restart Anyway",
   "quitWithoutSaving": "Quit without saving?",
   "restartWithoutSaving": "Restart without saving?",

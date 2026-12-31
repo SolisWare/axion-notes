@@ -16,6 +16,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Updated Swedish translation, contributed by Weblate user @bittin1ddc447d824349b2
 
 ### Fixed
+- The web app now warns when autosave fails and lets you retry saving your changes
 - Fixed a bug that could prevent the desktop app from clearing copied note text after changing unrelated settings
 - Fixed a bug in the web app that could hide newly created notes after pinning or reordering notes in another tab
 

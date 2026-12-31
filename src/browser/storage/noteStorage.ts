@@ -9,6 +9,8 @@ import { Formatter } from "../../utils/dt-formatter/Formatter";
 
 const noteIndexKey = "solisware.axion-notes.notes.index";
 const noteKeyPrefix = "solisware.axion-notes.notes";
+const pendingNotes = new Map<string, NoteType>();
+let pendingSince: number;
 
 function getNoteKey(noteId: string): string {
   return `${noteKeyPrefix}.${noteId}`;
@@ -57,6 +59,25 @@ function readNote(noteId: string): NoteType | null {
   }
 }
 
+export function hasPendingNotes(): boolean {
+  return pendingNotes.size > 0;
+}
+
+export function getPendingSince(): number | undefined {
+  return hasPendingNotes() ? pendingSince : undefined;
+}
+
+export function getPendingNotes(): NoteType[] {
+  return [...pendingNotes.values()];
+}
+
+export function keepPendingNote(note: NoteType): void {
+  if (!hasPendingNotes()) {
+    pendingSince = performance.now();
+  }
+  pendingNotes.set(note.id, note);
+}
+
 export function setNote(note: NoteType): void {
   const noteIds = readNoteIds();
 
@@ -65,6 +86,7 @@ export function setNote(note: NoteType): void {
   if (!noteIds.includes(note.id)) {
     writeNoteIds([...noteIds, note.id]);
   }
+  pendingNotes.delete(note.id);
 }
 
 export function setNoteOrder(noteIds: string[]): void {
@@ -73,14 +95,16 @@ export function setNoteOrder(noteIds: string[]): void {
 }
 
 export async function getNotes(): Promise<NoteType[]> {
-  return readNoteIds()
-    .map(readNote)
+  // Keep the latest edits available when switching between the board and a note window.
+  return [...new Set([...readNoteIds(), ...pendingNotes.keys()])]
+    .map((id) => pendingNotes.get(id) ?? readNote(id))
     .filter((note): note is NoteType => note !== null);
 }
 
 export function deleteNote(noteId: string): void {
   localStorage.removeItem(getNoteKey(noteId));
   writeNoteIds(readNoteIds().filter((storedNoteId) => storedNoteId !== noteId));
+  pendingNotes.delete(noteId);
 }
 
 export function deleteAllNotes(): void {
@@ -93,4 +117,5 @@ export function deleteAllNotes(): void {
   }
 
   localStorage.removeItem(noteIndexKey);
+  pendingNotes.clear();
 }

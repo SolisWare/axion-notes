@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import WebNoteWindowDialog from "../../../../src/components/WebNoteWindowDialog";
 import { defaultAppSettings } from "../../../../src/settings/defaultSettings";
 import { SystemTheme } from "../../../../src/theme/SystemTheme";
+import { installDesktopApiMock } from "../../../utils/electron/createDesktopApiMock";
 
 const { noteWindow } = vi.hoisted(() => ({
   noteWindow: vi.fn()
@@ -47,6 +48,7 @@ describe("WebNoteWindowDialog accessibility", () => {
 });
 
 function renderWebNoteWindowDialog(props?: Partial<ComponentProps<typeof WebNoteWindowDialog>>) {
+  installDesktopApiMock();
   noteWindow.mockClear();
 
   return render(
