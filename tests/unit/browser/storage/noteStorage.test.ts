@@ -45,6 +45,19 @@ describe("browser note storage", () => {
     await expect(getNotes()).resolves.toEqual([secondNote, firstNote]);
   });
 
+  it("keeps notes added in another tab when saving an older tab's order", async () => {
+    const first = createNote("note-1", "First");
+    const second = createNote("note-2", "Second");
+    const third = createNote("note-3", "Third");
+    setNote(first);
+    setNote(second);
+    setNote(third);
+
+    setNoteOrder([second.id, first.id]);
+
+    await expect(getNotes()).resolves.toEqual([second, first, third]);
+  });
+
   it("skips corrupt note records without hiding valid notes", async () => {
     const validNote = createNote("valid-note", "Valid");
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);

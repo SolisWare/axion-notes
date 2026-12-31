@@ -68,7 +68,8 @@ export function setNote(note: NoteType): void {
 }
 
 export function setNoteOrder(noteIds: string[]): void {
-  writeNoteIds(noteIds);
+  // Another tab may have added notes since this tab loaded.
+  writeNoteIds([...new Set([...noteIds, ...readNoteIds()])]);
 }
 
 export async function getNotes(): Promise<NoteType[]> {

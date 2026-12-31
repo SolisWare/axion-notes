@@ -32,6 +32,29 @@ test.describe("Web toolbar", () => {
       await expect(page.getByText("You don't have any notes yet!")).not.toBeVisible();
     });
 
+    test("keeps a new note after pinning an older note in another tab", async ({ page, context }) => {
+      await openNotesView(page);
+      await addNoteFromToolbar(page);
+      const titles = page.getByPlaceholder("Title", { exact: true });
+      await titles.fill("Original");
+
+      const otherTab = await context.newPage();
+      await otherTab.goto("/home");
+      const original = otherTab.getByPlaceholder("Title", { exact: true });
+      await expect(original).toHaveValue("Original");
+
+      await addNoteFromToolbar(page);
+      await titles.first().fill("New note");
+      await original.click({ button: "right" });
+      await otherTab.getByText("Pin note", { exact: true }).click();
+
+      await page.reload();
+      await expect(titles).toHaveCount(2);
+      await expect(titles.first()).toHaveValue("Original");
+      await expect(titles.last()).toHaveValue("New note");
+      await expect(page.getByRole("button", { name: "Unpin note", exact: true })).toBeVisible();
+    });
+
     test("enters note selection mode from the web toolbar", async ({ page }) => {
       await openNotesView(page);
       await addNoteFromToolbar(page);
