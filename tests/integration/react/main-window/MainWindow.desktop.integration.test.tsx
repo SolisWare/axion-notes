@@ -255,6 +255,34 @@ describe("MainWindow desktop integration", () => {
     expect(lastHomeProps().notes[0].id).toBe(pinnedNote.id);
     expect(lastHomeProps().notes[1].isPinned).not.toBe(true);
     expect(lastHomeProps().notes[2].id).toBe(secondNote.id);
+    act(() => lastHomeProps().handleNoteSave({ ...lastHomeProps().notes[1], title: "New" }));
+    expect(desktopApi.storage.setNoteOrder).not.toHaveBeenCalled();
+  });
+
+  it("saves custom order once per new note, preserving pins and excluding untouched drafts", async () => {
+    const pinned = { ...firstNote, isPinned: true };
+    desktopApi.storage.getNotesWithAccessState.mockResolvedValue({
+      status: NoteAccessStatus.AVAILABLE,
+      notes: [pinned, secondNote]
+    });
+    renderMainWindow({ appSettings: { ...defaultAppSettings, notesSortOrder: NoteSortOrder.CUSTOM } });
+    await waitFor(() => expect(lastHomeProps().notes).toHaveLength(2));
+    act(() => menuNewNote?.());
+    act(() => menuNewNote?.());
+    const [, newer, older] = lastHomeProps().notes;
+    expect(desktopApi.storage.setNote).not.toHaveBeenCalled();
+    expect(desktopApi.storage.setNoteOrder).not.toHaveBeenCalled();
+
+    act(() => lastHomeProps().handleNoteSave({ ...older, title: "Saved first" }));
+    const savedOrder = [pinned.id, older.id, secondNote.id];
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenLastCalledWith(savedOrder);
+    act(() => emitNotesChange?.({ type: "setNoteOrder", noteIds: savedOrder }));
+    expect(lastHomeProps().notes[1].id).toBe(newer.id);
+
+    act(() => lastHomeProps().handleNoteSave({ ...older, title: "Edited" }));
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenCalledOnce();
+    act(() => lastHomeProps().handleNoteSave({ ...newer, title: "Saved second" }));
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenLastCalledWith([pinned.id, newer.id, older.id, secondNote.id]);
   });
 
   it("keeps native selection state synchronized and duplicates selected notes", async () => {
@@ -293,6 +321,8 @@ describe("MainWindow desktop integration", () => {
     await waitFor(() => expect(lastHomeProps().notes).toHaveLength(2));
 
     expect(desktopApi.appWindow.setAlwaysOnTop).toHaveBeenCalledWith(false);
+    act(() => menuNewNote?.());
+    const draft = lastHomeProps().notes[0];
     rerenderMainWindow(rerender, {
       ...initialSettings,
       keepNotesMainWindowOnTop: true,
@@ -305,6 +335,7 @@ describe("MainWindow desktop integration", () => {
       expect(desktopApi.appWindow.setLayout).toHaveBeenCalledWith(NoteLayoutPreference.LIST);
       expect(desktopApi.storage.setNote).toHaveBeenCalledWith(expect.objectContaining({ id: firstNote.id, isTitleHidden: true }));
       expect(desktopApi.storage.setNote).toHaveBeenCalledWith(expect.objectContaining({ id: secondNote.id, isTitleHidden: true }));
+      expect(desktopApi.storage.setNote).not.toHaveBeenCalledWith(expect.objectContaining({ id: draft.id }));
     });
   });
 

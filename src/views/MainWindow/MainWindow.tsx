@@ -92,6 +92,7 @@ function MainWindow(props: MainWindowProps) {
   const previousNoteLayout = useRef(appSettings.noteLayout);
   const previousShowNoteTitles = useRef(appSettings.showTitles);
   const openNoteWindowNoteIds = useRef<Set<string>>(new Set());
+  const draftNoteIds = useRef(new Set<string>());
     
   const isDeleteAllButtonDisabled = notes.length === 0;
   const isSelectNotesButtonDisabled = notes.length === 0 || isSelectionMode;
@@ -114,6 +115,7 @@ function MainWindow(props: MainWindowProps) {
       lastModifiedOn: new Date()
     };
 
+    draftNoteIds.current.add(newNote.id);
     setNotes((prevNotes) => {
       const pinnedNotes = prevNotes.filter(isPinnedNote);
       const unpinnedNotes = prevNotes.filter((note) => !isPinnedNote(note));
@@ -253,7 +255,9 @@ function MainWindow(props: MainWindowProps) {
         isTitleHidden: !appSettings.showTitles
       };
 
-      window.api.storage.setNote(updatedNote);
+      if (!draftNoteIds.current.has(note.id)) {
+        window.api.storage.setNote(updatedNote);
+      }
 
       return updatedNote;
     }));
@@ -295,6 +299,11 @@ function MainWindow(props: MainWindowProps) {
 
   useEffect(() => {
     const availableNoteIds = new Set(notes.map((note) => note.id));
+    for (const id of draftNoteIds.current) {
+      if (!availableNoteIds.has(id)) {
+        draftNoteIds.current.delete(id);
+      }
+    }
 
     if (notes.length === 0) {
       setIsSelectionMode(false);
@@ -398,8 +407,17 @@ function MainWindow(props: MainWindowProps) {
     });
   }
 
+  const saveNoteOrder = useCallback((orderedNotes: NoteType[]) => {
+    // Untouched drafts have no stored record, including in the encrypted manifest.
+    window.api.storage.setNoteOrder(orderedNotes.map((note) => note.id).filter((id) => !draftNoteIds.current.has(id)));
+  }, []);
+
   function handleSaveNote(note: NoteType) {
     window.api.storage.setNote(note);
+    const firstSave = draftNoteIds.current.delete(note.id);
+    if (firstSave && currentNotesSortOrder.current === NoteSortOrder.CUSTOM) {
+      saveNoteOrder(notes);
+    }
     setNotes((prevNotes) =>
       prevNotes.map((prevNote) => prevNote.id === note.id ? note : prevNote)
     );
@@ -428,7 +446,7 @@ function MainWindow(props: MainWindowProps) {
       nextNotes.splice(noteIndex + 1, 0, duplicatedNote);
 
       if (currentNotesSortOrder.current === NoteSortOrder.CUSTOM || isPinnedNote(duplicatedNote)) {
-        window.api.storage.setNoteOrder(nextNotes.map((nextNote) => nextNote.id));
+        saveNoteOrder(nextNotes);
       }
 
       return nextNotes;
@@ -464,7 +482,7 @@ function MainWindow(props: MainWindowProps) {
       });
 
       if (currentNotesSortOrder.current === NoteSortOrder.CUSTOM || nextNotes.some((note) => selectedNoteIdSet.has(note.id) && isPinnedNote(note))) {
-        window.api.storage.setNoteOrder(nextNotes.map((note) => note.id));
+        saveNoteOrder(nextNotes);
       }
 
       return nextNotes;
@@ -472,7 +490,7 @@ function MainWindow(props: MainWindowProps) {
 
     setSelectedNoteIds(new Set());
     setIsSelectionMode(false);
-  }, [selectedNoteIds]);
+  }, [saveNoteOrder, selectedNoteIds]);
 
   useEffect(() => {
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
@@ -565,26 +583,12 @@ function MainWindow(props: MainWindowProps) {
         break;
       case "setNoteOrder":
         setNotes((prevNotes) => {
-          const noteOrderIndexes = new Map(event.noteIds.map((noteId, index) => [noteId, index]));
-
-          return [...prevNotes].sort((firstNote, secondNote) => {
-            const firstNoteOrderIndex = noteOrderIndexes.get(firstNote.id);
-            const secondNoteOrderIndex = noteOrderIndexes.get(secondNote.id);
-
-            if (firstNoteOrderIndex !== undefined && secondNoteOrderIndex !== undefined) {
-              return firstNoteOrderIndex - secondNoteOrderIndex;
-            }
-
-            if (firstNoteOrderIndex !== undefined) {
-              return -1;
-            }
-
-            if (secondNoteOrderIndex !== undefined) {
-              return 1;
-            }
-
-            return 0;
-          });
+          // Apply the stored order without moving drafts that aren't in it.
+          const byId = new Map(prevNotes.map((note) => [note.id, note]));
+          const included = new Set(event.noteIds);
+          const orderedNotes = [...included].map((id) => byId.get(id)).filter((note) => note !== undefined);
+          let index = 0;
+          return prevNotes.map((note) => included.has(note.id) ? orderedNotes[index++] : note);
         });
         break;
       case "deleteNote":
@@ -637,7 +641,7 @@ function MainWindow(props: MainWindowProps) {
         return prevNotes;
       }
 
-      window.api.storage.setNoteOrder(reorderedNotes.map((note) => note.id));
+      saveNoteOrder(reorderedNotes);
 
       if (shouldUseCustomOrder && appSettings.notesSortOrder !== NoteSortOrder.CUSTOM) {
         currentNotesSortOrder.current = NoteSortOrder.CUSTOM;
@@ -668,8 +672,9 @@ function MainWindow(props: MainWindowProps) {
       queueMicrotask(() => {
         if (pinnedNote) {
           window.api.storage.setNote(pinnedNote);
+          draftNoteIds.current.delete(pinnedNote.id);
         }
-        window.api.storage.setNoteOrder(nextNotes.map((nextNote) => nextNote.id));
+        saveNoteOrder(nextNotes);
       });
 
       return nextNotes;
@@ -685,7 +690,7 @@ function MainWindow(props: MainWindowProps) {
         if (unpinnedNote) {
           window.api.storage.setNote(unpinnedNote);
         }
-        window.api.storage.setNoteOrder(nextNotes.map((nextNote) => nextNote.id));
+        saveNoteOrder(nextNotes);
       });
 
       return nextNotes;

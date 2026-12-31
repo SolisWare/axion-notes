@@ -81,7 +81,7 @@ test.describe("Web note window dialog", () => {
     await expect(title).toHaveValue("Latest edit");
   });
 
-  test("reorders and recolours notes through the context menu", async ({ page }) => {
+  test("keeps new notes below pinned notes after reordering and recoloring notes", async ({ page }) => {
     const firstTitle = "First context note";
     const secondTitle = "Second context note";
 
@@ -122,9 +122,18 @@ test.describe("Web note window dialog", () => {
       return notes.find((note) => note.id === noteId)?.bgcolor;
     }, secondNoteId)).toBe("green");
     await page.reload();
+    await expect(titles.first()).toHaveValue(firstTitle);
+    await expect(titles.nth(1)).toHaveValue(secondTitle);
+
+    await titles.first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Pin note", exact: true }).click();
+    await page.getByRole("button", { name: "New note" }).click();
+    await expect(titles.nth(1)).toHaveValue("");
+    await titles.nth(1).fill("New in custom order");
+    await page.reload();
     await expect.poll(() => page.getByPlaceholder("Title").evaluateAll((inputs) => {
       return inputs.map((input) => (input as HTMLInputElement).value).filter(Boolean);
-    })).toEqual([firstTitle, secondTitle]);
+    })).toEqual([firstTitle, "New in custom order", secondTitle]);
   });
 });
 

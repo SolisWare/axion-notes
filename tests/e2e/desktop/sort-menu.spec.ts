@@ -30,7 +30,7 @@ test.describe("Sort notes menu", () => {
     await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
     await expect(desktopApp.page.getByText("You don't have any notes yet!")).toBeVisible();
 
-    await clickSortMenuItem(desktopApp, "sortNotes-titleDesc");
+    await clickMenuItem(desktopApp, "sortNotes-titleDesc");
 
     await expect.poll(() => desktopApp!.page.evaluate(async () => {
       return (await window.api.settings.getSettings())?.notesSortOrder;
@@ -58,7 +58,7 @@ test.describe("Sort notes menu", () => {
         state.resortRequestCount = (state.resortRequestCount ?? 0) + 1;
       });
     });
-    await clickSortMenuItem(desktopApp, "resortNotes");
+    await clickMenuItem(desktopApp, "resortNotes");
     await expect(desktopApp.page.getByRole("status")).toHaveText("Notes re-sorted by Title Z-A");
     await expect.poll(() => desktopApp!.app.evaluate(() => {
       return (globalThis as typeof globalThis & { resortRequestCount?: number }).resortRequestCount;
@@ -95,6 +95,34 @@ test.describe("Sort notes menu", () => {
     await expect.poll(() => getSortMenuItemState(desktopApp!, "resortNotes")).toEqual({ checked: false, enabled: false, label: "Re-sort notes" });
   });
 
+  test("keeps a new note at the top of custom order after restart", async () => {
+    desktopApp = await launchTestElectronApp();
+    userDataDir = desktopApp.userDataDir;
+    const { page } = desktopApp;
+    await page.getByRole("checkbox", { name: "Do not show this welcome screen again" }).check();
+    await page.getByRole("button", { name: "Get Started" }).click();
+    await expect(page.getByText("You don't have any notes yet!")).toBeVisible();
+    const titles = page.getByPlaceholder("Title", { exact: true });
+    await clickMenuItem(desktopApp, "newNote");
+    await titles.fill("First");
+    await clickMenuItem(desktopApp, "newNote");
+    await expect(titles).toHaveCount(2);
+    await titles.first().fill("Second");
+    await titles.first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Move to bottom" }).click();
+    await expect(titles.first()).toHaveValue("First");
+    await clickMenuItem(desktopApp, "newNote");
+    await expect(titles).toHaveCount(3);
+    await titles.first().fill("Third");
+
+    await desktopApp.close();
+    desktopApp = await launchTestElectronApp(userDataDir);
+    const restored = desktopApp.page.getByPlaceholder("Title", { exact: true });
+    await expect(restored).toHaveCount(3);
+    expect(await restored.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value)))
+      .toEqual(["Third", "First", "Second"]);
+  });
+
   test("shows a confirmation after re-sorting from Settings", async () => {
     desktopApp = await launchTestElectronApp();
     userDataDir = desktopApp.userDataDir;
@@ -127,12 +155,12 @@ async function openSettings(desktopApp: TestElectronApp) {
   return settingsPage;
 }
 
-async function clickSortMenuItem(desktopApp: TestElectronApp, menuItemId: string): Promise<void> {
+async function clickMenuItem(desktopApp: TestElectronApp, menuItemId: string): Promise<void> {
   await desktopApp.app.evaluate(({ Menu }, id) => {
     const menuItem = Menu.getApplicationMenu()?.getMenuItemById(id);
 
     if (!menuItem) {
-      throw new Error(`Could not find the ${id} Sort notes menu item.`);
+      throw new Error(`Could not find the ${id} menu item.`);
     }
 
     menuItem.click(undefined as never, undefined as never, undefined as never);
