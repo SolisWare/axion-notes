@@ -39,6 +39,10 @@ export class ClipboardPrivacyService {
   }
 
   public applyClearDelay(clearDelay: ClipboardClearDelay): void {
+    if (this.clearDelay === clearDelay) {
+      return;
+    }
+
     this.clearDelay = clearDelay;
     this.cancelPendingClear();
   }

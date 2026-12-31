@@ -16,6 +16,7 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Updated Swedish translation, contributed by Weblate user @bittin1ddc447d824349b2
 
 ### Fixed
+- Fixed a bug that could prevent the desktop app from clearing copied note text after changing unrelated settings
 - Fixed a bug in the web app that could hide newly created notes after pinning or reordering notes in another tab
 
 ## [v0.5.1] - December 24, 2026 - Vault

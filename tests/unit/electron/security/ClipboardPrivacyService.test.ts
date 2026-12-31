@@ -42,14 +42,16 @@ describe("ClipboardPrivacyService", () => {
     expect(clipboard.clear).toHaveBeenCalledOnce();
   });
 
-  it("does not clear a copied note before its configured delay expires", () => {
+  it("keeps the original clipboard deadline when settings reapply the same delay", () => {
     vi.useFakeTimers();
     const clipboard = createClipboard({ text: "Sensitive note text" });
     const service = new ClipboardPrivacyService(clipboard);
 
     service.applyClearDelay(ClipboardClearDelay.THIRTY_SECONDS);
     service.trackCurrentNoteCopy();
-    vi.advanceTimersByTime(29_999);
+    vi.advanceTimersByTime(15_000);
+    service.applyClearDelay(ClipboardClearDelay.THIRTY_SECONDS);
+    vi.advanceTimersByTime(14_999);
 
     expect(clipboard.clear).not.toHaveBeenCalled();
 
@@ -191,6 +193,7 @@ describe("ClipboardPrivacyService", () => {
 
     service.applyClearDelay(ClipboardClearDelay.NEVER);
     service.trackCurrentNoteCopy();
+    service.applyClearDelay(ClipboardClearDelay.NEVER);
     service.clearTrackedNoteCopy();
 
     expect(clipboard.clear).toHaveBeenCalledOnce();
