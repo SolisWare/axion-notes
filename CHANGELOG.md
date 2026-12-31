@@ -1,7 +1,19 @@
+<!--
+Copyright (c) 2026 SolisWare and contributors.
+
+All rights reserved. Licensed under the MIT license.
+See the LICENSE.txt file in the project root directory for details.
+-->
+
 # Changelog
 All changes to Axion Notes, the cross-platform desktop client and web app by SolisWare, will be documented in this file.
 
 The format is inspired by Keep a Changelog, and this project uses release tags for version tracking.
+
+## [v0.5.2] - Unreleased - Vault
+
+### Changed
+- Updated Swedish translation, contributed by Weblate user @bittin1ddc447d824349b2
 
 ## [v0.5.1] - December 24, 2026 - Vault
 
