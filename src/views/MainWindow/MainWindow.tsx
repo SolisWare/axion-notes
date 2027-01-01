@@ -34,7 +34,7 @@ import { NoteSortOrder } from "../../settings/noteSortOrder";
 import { UserAgent } from "../../utils/UserAgent";
 import { duplicateNote } from "../../utils/duplicateNote";
 import { Formatter } from "../../utils/dt-formatter/Formatter";
-import { getNotesWithPinnedNote, getNotesWithUnpinnedNote, isPinnedNote } from "../../utils/notePinning";
+import { getNotesWithToggledPin, isPinnedNote } from "../../utils/notePinning";
 import { sortNotes } from "../../utils/noteSorting";
 
 type MainWindowProps = {
@@ -628,45 +628,17 @@ function MainWindow(props: MainWindowProps) {
   }
 
   function handleToggleNotePin(note: NoteType) {
-    if (isPinnedNote(note)) {
-      handleUnpinNote(note);
+    const nextNotes = getNotesWithToggledPin(notes, note, currentNotesSortOrder.current);
+    const updatedNote = nextNotes.find((nextNote) => nextNote.id === note.id);
+
+    if (!updatedNote) {
       return;
     }
 
-    handlePinNote(note);
-  }
-
-  function handlePinNote(note: NoteType) {
-    setNotes((prevNotes) => {
-      const nextNotes = getNotesWithPinnedNote(prevNotes, note);
-      const pinnedNote = nextNotes.find((nextNote) => nextNote.id === note.id);
-
-      queueMicrotask(() => {
-        if (pinnedNote) {
-          window.api.storage.setNote(pinnedNote);
-          draftNoteIds.current.delete(pinnedNote.id);
-        }
-        saveNoteOrder(nextNotes);
-      });
-
-      return nextNotes;
-    });
-  }
-
-  function handleUnpinNote(note: NoteType) {
-    setNotes((prevNotes) => {
-      const nextNotes = getNotesWithUnpinnedNote(prevNotes, note, currentNotesSortOrder.current);
-      const unpinnedNote = nextNotes.find((nextNote) => nextNote.id === note.id);
-
-      queueMicrotask(() => {
-        if (unpinnedNote) {
-          window.api.storage.setNote(unpinnedNote);
-        }
-        saveNoteOrder(nextNotes);
-      });
-
-      return nextNotes;
-    });
+    setNotes(nextNotes);
+    window.api.storage.setNote(updatedNote);
+    draftNoteIds.current.delete(updatedNote.id);
+    saveNoteOrder(nextNotes);
   }
 
   function handleNoteReorder(activeNoteId: string, overNoteId: string) {

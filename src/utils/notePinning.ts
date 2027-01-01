@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -9,6 +9,12 @@ import { NoteSortOrder } from "../settings/noteSortOrder";
 import { isPinnedNote, sortNotes } from "./noteSorting";
 
 export { isPinnedNote } from "./noteSorting";
+
+export function getNotesWithToggledPin(notes: NoteType[], note: NoteType, notesSortOrder: NoteSortOrder): NoteType[] {
+  return isPinnedNote(note)
+    ? getNotesWithUnpinnedNote(notes, note, notesSortOrder)
+    : getNotesWithPinnedNote(notes, note);
+}
 
 export function getNotesWithPinnedNote(notes: NoteType[], noteToPin: NoteType): NoteType[] {
   const pinnedNote = {

@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ComponentProps, ReactNode } from "react";
+import { ComponentProps, ReactNode, StrictMode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MainWindow from "../../../../src/views/MainWindow/MainWindow";
@@ -219,6 +219,39 @@ describe("MainWindow desktop integration", () => {
     act(() => lastHomeProps().handleDeleteNoteButton(secondNote.id));
     expect(desktopApi.storage.deleteNote).toHaveBeenCalledWith(secondNote.id);
     await waitFor(() => expect(lastHomeProps().notes.map((note) => note.id)).toEqual(["first"]));
+  });
+
+  it("saves each pin change once and restores the original custom order", async () => {
+    render(<StrictMode>{createMainWindowElement({
+      appSettings: { ...defaultAppSettings, notesSortOrder: NoteSortOrder.CUSTOM }
+    })}</StrictMode>);
+    await waitFor(() => expect(lastHomeProps().notes).toEqual([secondNote, firstNote]));
+
+    await act(async () => lastHomeProps().handleToggleNotePin(firstNote));
+    const pinned = lastHomeProps().notes[0];
+    expect(pinned).toMatchObject({ id: firstNote.id, isPinned: true, pinnedFromNoteIds: ["second", "first"] });
+    expect(desktopApi.storage.setNote).toHaveBeenCalledOnce();
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenCalledOnce();
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenCalledWith(["first", "second"]);
+
+    await act(async () => lastHomeProps().handleToggleNotePin(pinned));
+    expect(lastHomeProps().notes.map((note) => note.id)).toEqual(["second", "first"]);
+    expect(desktopApi.storage.setNote).toHaveBeenCalledTimes(2);
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenCalledTimes(2);
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenLastCalledWith(["second", "first"]);
+  });
+
+  it("includes a newly pinned draft in storage while leaving untouched drafts out", async () => {
+    renderMainWindow();
+    await waitFor(() => expect(lastHomeProps().notes).toHaveLength(2));
+    act(() => menuNewNote?.());
+    act(() => menuNewNote?.());
+    const draft = lastHomeProps().notes[1];
+
+    await act(async () => lastHomeProps().handleToggleNotePin(draft));
+
+    expect(desktopApi.storage.setNote).toHaveBeenCalledWith(expect.objectContaining({ id: draft.id, isPinned: true }));
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenCalledWith([draft.id, firstNote.id, secondNote.id]);
   });
 
   it("preserves the selected sort order when rearranging pinned notes", async () => {

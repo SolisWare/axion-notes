@@ -17,7 +17,7 @@ import { AppTheme } from "../../theme/AppTheme";
 import { SystemTheme } from "../../theme/SystemTheme";
 import { duplicateNote } from "../../utils/duplicateNote";
 import { Formatter } from "../../utils/dt-formatter/Formatter";
-import { getNotesWithPinnedNote, getNotesWithUnpinnedNote, isPinnedNote } from "../../utils/notePinning";
+import { getNotesWithToggledPin } from "../../utils/notePinning";
 import styles from "./NoteWindow.module.css";
 
 type NoteWindowProps = {
@@ -112,9 +112,7 @@ function NoteWindow(props: NoteWindowProps) {
     window.api.storage.getNotes()
       .then((notes) => {
         const storedNote = notes.find((storedNote) => storedNote.id === note.id) ?? note;
-        const nextNotes = isPinnedNote(storedNote)
-          ? getNotesWithUnpinnedNote(notes, storedNote, props.appSettings.notesSortOrder)
-          : getNotesWithPinnedNote(notes, storedNote);
+        const nextNotes = getNotesWithToggledPin(notes, storedNote, props.appSettings.notesSortOrder);
         const updatedNote = nextNotes.find((nextNote) => nextNote.id === note.id);
 
         if (!updatedNote) {
