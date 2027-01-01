@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -105,13 +105,14 @@ describe("browserBackupApi", () => {
     await expect(backupApi.saveCopy()).resolves.toEqual({ status: "failed" });
   });
 
-  it("creates a download archive and records when the browser backup was created", async () => {
+  it("uses local time in the backup filename and records the creation time in UTC", async () => {
+    const localBackupTime = new Date(2026, 10, 6, 15, 4, 5);
     const archive = new Uint8Array([1, 2, 3]);
     const downloads: Array<{ archive: Uint8Array; fileName: string }> = [];
     const backupApi = createBrowserBackupApi({
       createArchive: async () => archive,
       downloadArchive: (downloadedArchive, fileName) => downloads.push({ archive: downloadedArchive, fileName }),
-      getCurrentDate: () => new Date("2026-11-06T15:04:05.000Z")
+      getCurrentDate: () => localBackupTime
     });
     setSettings(defaultAppSettings);
     setNote({
@@ -126,7 +127,7 @@ describe("browserBackupApi", () => {
     await expect(backupApi.createArchive()).resolves.toMatchObject({
       status: BackupCreateStatus.CREATED,
       state: {
-        lastBackupCreatedAt: "2026-11-06T15:04:05.000Z"
+        lastBackupCreatedAt: localBackupTime.toISOString()
       }
     });
     expect(downloads).toEqual([{
