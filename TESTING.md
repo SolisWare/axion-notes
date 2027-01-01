@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026-2027 SolisWare and contributors.
+
+All rights reserved. Licensed under the MIT license.
+See the LICENSE.txt file in the project root directory for details.
+-->
+
 # Testing strategy
 
 Axion Notes should use a layered testing structure. Fast tests should sit close to the code they verify, while slower end-to-end tests should be reserved for full app confidence before release.
@@ -203,9 +210,22 @@ npm run test:e2e:web
 
 `npm run test:e2e:web` runs each web E2E test on Chromium, Firefox, and WebKit. CI runs those browser projects independently so a failure identifies the affected browser. WebKit provides engine-level Safari coverage; it is not the macOS Safari application itself.
 
-The compatibility workflow runs desktop E2E tests every Sunday at 6:07 AM UTC. It also runs when a release tag is pushed. Its matrix covers macOS Sequoia 15 and Tahoe 26 on both Apple Silicon and Intel, Windows Server 2022 and 2025, and Windows 11 on ARM64. GitHub-hosted runners do not provide Windows 8.1, Windows 10, or Windows 11 x64 desktop images; those require separate self-hosted or cloud-VM certification when they are part of the support policy.
-
 The suites are allowed to pass when empty while the framework is being introduced.
+
+## GitHub Actions
+
+The build workflow builds the app and runs unit and integration tests on every push, pull request, and manual run. The trigger determines the E2E coverage and whether the workflow creates distribution packages.
+
+| Trigger | Desktop E2E | Web E2E | Distribution |
+| --- | --- | --- | --- |
+| Branch push, pull request, or non-release tag | Ubuntu | Chromium | None |
+| Manual build or `release-tag/*` push | Ubuntu, macOS, Windows | Chromium, Firefox, WebKit | Web ZIP, macOS ARM64 and x64, Windows x64 and x86 |
+
+A new branch push cancels an older build for the same branch. Pull requests cancel older builds for the same PR. Manual and tag runs are independent. Release tags also require a dependency audit and create a draft release after all packages succeed.
+
+The compatibility workflow runs desktop E2E tests every Sunday at 6:07 AM UTC, on `release-tag/*` pushes, and on manual dispatch. The Sunday run also tests Firefox and WebKit on Ubuntu. Release builds already cover both browsers.
+
+The desktop compatibility matrix covers macOS Sequoia 15 and Tahoe 26 on both Apple Silicon and Intel, Windows Server 2022 and 2025, and Windows 11 on ARM64. GitHub-hosted runners do not provide Windows 8.1, Windows 10, or Windows 11 x64 desktop images. Those require separate self-hosted or cloud-VM certification when they are part of the support policy.
 
 ## Release confidence
 

@@ -1,4 +1,4 @@
- # Copyright (c) 2026 SolisWare and contributors.
+ # Copyright (c) 2026-2027 SolisWare and contributors.
  # 
  # All rights reserved. Licensed under the MIT license.
  # See the LICENSE.txt file in the project root directory for details.
@@ -12,43 +12,32 @@ on:
   pull_request: {}
   workflow_dispatch: {}
 
-jobs:
-  audit-dependencies:
-    name: Check dependency vulnerabilities
-    runs-on: ubuntu-latest
-    steps:
-      # Skipping the whole job also skips downstream tests and packaging.
-      - name: Explain why the audit is skipped
-        if: "!startsWith(github.ref, 'refs/tags/release-tag/')"
-        run: echo "Dependency audits run only on release tags."
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      full_build: ${{ toJSON(github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/release-tag/')) }}
+      artifact_name_prefix: ${{ steps.resolve.outputs.artifact_name_prefix }}
+    steps:
       - name: Checkout
-        if: startsWith(github.ref, 'refs/tags/release-tag/')
         uses: actions/checkout@v4
 
       - name: Setup Node.js
-        if: startsWith(github.ref, 'refs/tags/release-tag/')
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
-        if: startsWith(github.ref, 'refs/tags/release-tag/')
         run: npm ci
 
       - name: Check for high or critical dependency vulnerabilities
         if: startsWith(github.ref, 'refs/tags/release-tag/')
         run: npm audit --audit-level=high
-
-  metadata:
-    runs-on: ubuntu-latest
-    outputs:
-      artifact_name_prefix: ${{ steps.resolve.outputs.artifact_name_prefix }}
-      build_version: ${{ steps.resolve.outputs.build_version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
 
       - name: Resolve artifact metadata
         id: resolve
@@ -58,31 +47,14 @@ jobs:
           app_name="$(node -p "require('./package.json').name.toLowerCase().replace(/[^a-z0-9]+/g, '')")"
           app_version="$(node -p "require('./package.json').version")"
           release_codename="$(node -p "(require('./app-version-config.json').releaseCodename || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')")"
-          echo "build_version=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           echo "artifact_name_prefix=${publisher}-${app_name}-v${app_version}-b${GITHUB_RUN_NUMBER}-${release_codename}" >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: [audit-dependencies, metadata]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Stamp CI build version
         run: |
           node -e "const fs=require('fs'); const file='app-version-config.json'; const config=JSON.parse(fs.readFileSync(file,'utf8')); config.buildVersion=Number(process.env.BUILD_VERSION); fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');"
           npm run version-numbers
         env:
-          BUILD_VERSION: ${{ needs.metadata.outputs.build_version }}
+          BUILD_VERSION: ${{ github.run_number }}
 
       - name: Build
         run: npm run build
@@ -141,39 +113,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - browser: chromium
-            browser_label: Chromium
-          - browser: firefox
-            browser_label: Firefox
-          - browser: webkit
-            browser_label: WebKit
+        include: >-
+          ${{ fromJSON(needs.build.outputs.full_build == 'true'
+            && '[{"browser":"chromium","browser_label":"Chromium"},
+                 {"browser":"firefox","browser_label":"Firefox"},
+                 {"browser":"webkit","browser_label":"WebKit"}]'
+            || '[{"browser":"chromium","browser_label":"Chromium"}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: ./.github/actions/web-e2e
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      - name: Run web E2E tests on ${{ matrix.browser_label }}
-        run: ./node_modules/.bin/playwright test --project=web-${{ matrix.browser }} --pass-with-no-tests --reporter=list,json
-        env:
-          AXION_NOTES_E2E_START_WEB_SERVER: 1
-          CI: false
-          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-web-report.json
-
-      - name: Write web E2E summary
-        if: always()
-        run: node tests/utils/e2e/writePlaywrightSummary.cjs playwright-web-report.json "Playwright Web E2E (${{ matrix.browser_label }}) Test Report"
+          browser: ${{ matrix.browser }}
 
   test-e2e-desktop:
     needs: build
@@ -182,13 +134,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: Ubuntu
-            runner: ubuntu-latest
-          - platform: macOS
-            runner: macos-latest
-          - platform: Windows
-            runner: windows-latest
+        include: >-
+          ${{ fromJSON(needs.build.outputs.full_build == 'true'
+            && '[{"platform":"Ubuntu","runner":"ubuntu-latest"},
+                 {"platform":"macOS","runner":"macos-latest"},
+                 {"platform":"Windows","runner":"windows-latest"}]'
+            || '[{"platform":"Ubuntu","runner":"ubuntu-latest"}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -234,7 +185,8 @@ jobs:
         run: node tests/utils/e2e/writePlaywrightSummary.cjs playwright-desktop-report.json "Playwright Desktop E2E Test Report"
 
   dist-web:
-    needs: [metadata, build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
+    if: needs.build.outputs.full_build == 'true'
+    needs: [build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
     runs-on: ubuntu-latest
     permissions:
       attestations: write
@@ -256,7 +208,7 @@ jobs:
           cd build
           zip -r "../dist/${ARTIFACT_NAME}.zip" .
         env:
-          ARTIFACT_NAME: ${{ needs.metadata.outputs.artifact_name_prefix }}-web
+          ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name_prefix }}-web
 
       - name: Attest web release archive
         if: startsWith(github.ref, 'refs/tags/release-tag/')
@@ -267,12 +219,13 @@ jobs:
       - name: Upload web artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ needs.metadata.outputs.artifact_name_prefix }}-web
+          name: ${{ needs.build.outputs.artifact_name_prefix }}-web
           path: dist/*.zip
           retention-days: 30
 
   dist-mac-arm64:
-    needs: [metadata, build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
+    if: needs.build.outputs.full_build == 'true'
+    needs: [build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
     runs-on: macos-latest
     permissions:
       attestations: write
@@ -296,7 +249,7 @@ jobs:
           node -e "const fs=require('fs'); const file='app-version-config.json'; const config=JSON.parse(fs.readFileSync(file,'utf8')); config.buildVersion=Number(process.env.BUILD_VERSION); fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');"
           npm run version-numbers
         env:
-          BUILD_VERSION: ${{ needs.metadata.outputs.build_version }}
+          BUILD_VERSION: ${{ github.run_number }}
 
       - name: Download build artifact
         uses: actions/download-artifact@v4
@@ -316,12 +269,13 @@ jobs:
       - name: Upload macOS arm64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ needs.metadata.outputs.artifact_name_prefix }}-macos-arm64
+          name: ${{ needs.build.outputs.artifact_name_prefix }}-macos-arm64
           path: dist/*.dmg
           retention-days: 30
 
   dist-mac-x64:
-    needs: [metadata, build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
+    if: needs.build.outputs.full_build == 'true'
+    needs: [build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
     runs-on: macos-15-intel
     permissions:
       attestations: write
@@ -345,7 +299,7 @@ jobs:
           node -e "const fs=require('fs'); const file='app-version-config.json'; const config=JSON.parse(fs.readFileSync(file,'utf8')); config.buildVersion=Number(process.env.BUILD_VERSION); fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');"
           npm run version-numbers
         env:
-          BUILD_VERSION: ${{ needs.metadata.outputs.build_version }}
+          BUILD_VERSION: ${{ github.run_number }}
 
       - name: Download build artifact
         uses: actions/download-artifact@v4
@@ -365,12 +319,13 @@ jobs:
       - name: Upload macOS x64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ needs.metadata.outputs.artifact_name_prefix }}-macos-x64
+          name: ${{ needs.build.outputs.artifact_name_prefix }}-macos-x64
           path: dist/*.dmg
           retention-days: 30
 
   dist-windows-x64:
-    needs: [metadata, build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
+    if: needs.build.outputs.full_build == 'true'
+    needs: [build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
     runs-on: windows-latest
     permissions:
       attestations: write
@@ -394,7 +349,7 @@ jobs:
           node -e "const fs=require('fs'); const file='app-version-config.json'; const config=JSON.parse(fs.readFileSync(file,'utf8')); config.buildVersion=Number(process.env.BUILD_VERSION); fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');"
           npm run version-numbers
         env:
-          BUILD_VERSION: ${{ needs.metadata.outputs.build_version }}
+          BUILD_VERSION: ${{ github.run_number }}
 
       - name: Download build artifact
         uses: actions/download-artifact@v4
@@ -414,12 +369,13 @@ jobs:
       - name: Upload Windows x64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ needs.metadata.outputs.artifact_name_prefix }}-windows-x64
+          name: ${{ needs.build.outputs.artifact_name_prefix }}-windows-x64
           path: dist/*.exe
           retention-days: 30
 
   dist-windows-x86:
-    needs: [metadata, build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
+    if: needs.build.outputs.full_build == 'true'
+    needs: [build, test-unit, test-integration, test-e2e-web, test-e2e-desktop]
     runs-on: windows-latest
     permissions:
       attestations: write
@@ -443,7 +399,7 @@ jobs:
           node -e "const fs=require('fs'); const file='app-version-config.json'; const config=JSON.parse(fs.readFileSync(file,'utf8')); config.buildVersion=Number(process.env.BUILD_VERSION); fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');"
           npm run version-numbers
         env:
-          BUILD_VERSION: ${{ needs.metadata.outputs.build_version }}
+          BUILD_VERSION: ${{ github.run_number }}
 
       - name: Download build artifact
         uses: actions/download-artifact@v4
@@ -463,13 +419,13 @@ jobs:
       - name: Upload Windows x86 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ needs.metadata.outputs.artifact_name_prefix }}-windows-x86
+          name: ${{ needs.build.outputs.artifact_name_prefix }}-windows-x86
           path: dist/*.exe
           retention-days: 30
 
   create-draft-release:
     if: startsWith(github.ref, 'refs/tags/release-tag/')
-    needs: [metadata, dist-web, dist-mac-arm64, dist-mac-x64, dist-windows-x64, dist-windows-x86]
+    needs: [build, dist-web, dist-mac-arm64, dist-mac-x64, dist-windows-x64, dist-windows-x86]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -482,7 +438,7 @@ jobs:
 
       - name: Download release artifact archives
         env:
-          ARTIFACT_NAME_PREFIX: ${{ needs.metadata.outputs.artifact_name_prefix }}
+          ARTIFACT_NAME_PREFIX: ${{ needs.build.outputs.artifact_name_prefix }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -515,7 +471,7 @@ jobs:
 
       - name: Create draft GitHub release
         env:
-          ARTIFACT_NAME_PREFIX: ${{ needs.metadata.outputs.artifact_name_prefix }}
+          ARTIFACT_NAME_PREFIX: ${{ needs.build.outputs.artifact_name_prefix }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         shell: bash
