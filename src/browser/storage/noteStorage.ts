@@ -1,11 +1,11 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { NoteType } from "../../types/NoteType";
-import { Formatter } from "../../utils/dt-formatter/Formatter";
+import { normalizeNoteDates } from "../../utils/normalizeNoteDates";
 
 const noteIndexKey = "solisware.axion-notes.notes.index";
 const noteKeyPrefix = "solisware.axion-notes.notes";
@@ -45,14 +45,7 @@ function readNote(noteId: string): NoteType | null {
   }
 
   try {
-    const parsed = JSON.parse(serializedNote) as NoteType;
-
-    return {
-      ...parsed,
-      createdOn: new Date(parsed.createdOn),
-      lastModifiedOn: new Date(parsed.lastModifiedOn),
-      pinnedOn: Formatter.toOptionalDate(parsed.pinnedOn)
-    };
+    return normalizeNoteDates(JSON.parse(serializedNote));
   } catch (err) {
     console.warn(`Skipping corrupt browser note: ${noteId}`, err);
     return null;

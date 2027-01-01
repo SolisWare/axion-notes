@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -12,7 +12,7 @@ import { NoteType } from "../../src/types/NoteType";
 import { EncryptedNoteManifest } from "../../src/security/EncryptedNoteManifest";
 import { EncryptedNoteRecord } from "../../src/security/EncryptedNoteRecord";
 import { EncryptionRecord } from "../../src/security/EncryptionRecord";
-import { Formatter } from "../../src/utils/dt-formatter/Formatter";
+import { normalizeNoteDates } from "../../src/utils/normalizeNoteDates";
 import { EncryptionKeyService } from "../security/EncryptionKeyService";
 import { EncryptionService } from "../security/EncryptionService";
 
@@ -540,7 +540,7 @@ export class NoteService {
   private async readPlaintextNote(baseDir: string, file: string): Promise<NoteType | null> {
     try {
       const content = await fs.promises.readFile(path.join(baseDir, file), "utf-8");
-      return this.hydrateNote(JSON.parse(content) as NoteType);
+      return normalizeNoteDates(JSON.parse(content));
     } catch {
       console.warn(`Skipping corrupt note file: ${file}`);
       return null;
@@ -563,7 +563,7 @@ export class NoteService {
       const plaintext = this.encryptionService.decrypt(record, masterKey, this.getNoteAad(noteId));
       const serializedNote = new TextDecoder().decode(plaintext);
 
-      return this.hydrateNote(JSON.parse(serializedNote) as NoteType);
+      return normalizeNoteDates(JSON.parse(serializedNote));
     } catch (err) {
       throw new Error(`Could not read encrypted note file: ${file}`);
     }
@@ -581,19 +581,10 @@ export class NoteService {
       const plaintext = this.encryptionService.decrypt(record, masterKey, this.getNoteAad(noteId));
       const serializedNote = new TextDecoder().decode(plaintext);
 
-      return this.hydrateNote(JSON.parse(serializedNote) as NoteType);
+      return normalizeNoteDates(JSON.parse(serializedNote));
     } catch (err) {
       throw new Error(`Could not read encrypted note file: ${fileName}`);
     }
-  }
-
-  private hydrateNote(note: NoteType): NoteType {
-    return {
-      ...note,
-      createdOn: new Date(note.createdOn),
-      lastModifiedOn: new Date(note.lastModifiedOn),
-      pinnedOn: Formatter.toOptionalDate(note.pinnedOn)
-    };
   }
 
   private enqueueWrite(write: () => Promise<void>): void {

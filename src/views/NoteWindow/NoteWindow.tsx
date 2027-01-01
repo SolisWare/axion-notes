@@ -16,7 +16,7 @@ import { NoteSizePreference } from "../../settings/noteSizePreference";
 import { AppTheme } from "../../theme/AppTheme";
 import { SystemTheme } from "../../theme/SystemTheme";
 import { duplicateNote } from "../../utils/duplicateNote";
-import { Formatter } from "../../utils/dt-formatter/Formatter";
+import { normalizeNoteDates } from "../../utils/normalizeNoteDates";
 import { getNotesWithToggledPin } from "../../utils/notePinning";
 import styles from "./NoteWindow.module.css";
 
@@ -58,12 +58,7 @@ function NoteWindow(props: NoteWindowProps) {
       switch (event.type) {
         case "setNote":
           if (event.note.id === noteId) {
-            setNote({
-              ...event.note,
-              createdOn: Formatter.toDate(event.note.createdOn),
-              lastModifiedOn: Formatter.toDate(event.note.lastModifiedOn),
-              pinnedOn: Formatter.toOptionalDate(event.note.pinnedOn)
-            });
+            setNote(normalizeNoteDates(event.note));
           }
           break;
         case "deleteNote":

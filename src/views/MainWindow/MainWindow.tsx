@@ -33,7 +33,7 @@ import { NoteLayoutPreference } from "../../settings/NoteLayoutPreference";
 import { NoteSortOrder } from "../../settings/noteSortOrder";
 import { UserAgent } from "../../utils/UserAgent";
 import { duplicateNote } from "../../utils/duplicateNote";
-import { Formatter } from "../../utils/dt-formatter/Formatter";
+import { normalizeNoteDates } from "../../utils/normalizeNoteDates";
 import { getNotesWithToggledPin, isPinnedNote } from "../../utils/notePinning";
 import { sortNotes } from "../../utils/noteSorting";
 
@@ -538,12 +538,7 @@ function MainWindow(props: MainWindowProps) {
     switch (event.type) {
       case "setNote":
         setNotes((prevNotes) => {
-          const updatedNote = {
-            ...event.note,
-            createdOn: Formatter.toDate(event.note.createdOn),
-            lastModifiedOn: Formatter.toDate(event.note.lastModifiedOn),
-            pinnedOn: Formatter.toOptionalDate(event.note.pinnedOn)
-          };
+          const updatedNote = normalizeNoteDates(event.note);
           const noteIndex = prevNotes.findIndex((note) => note.id === updatedNote.id);
 
           if (noteIndex < 0) {
