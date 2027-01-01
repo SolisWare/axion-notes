@@ -41,7 +41,10 @@ test.describe("Web toolbar", () => {
       await expect(titles.last()).toHaveValue("Original");
 
       await page.getByRole("button", { name: "Select notes" }).click();
-      await page.keyboard.press("ControlOrMeta+a");
+      // WebKit can report macOS even when Playwright runs on Linux.
+      const selectAll = await page.evaluate(() => window.api.os.isMac ? "Meta+a" : "Control+a");
+      await page.keyboard.press(selectAll);
+      await expect(page.getByRole("toolbar", { name: "Note selection actions" })).toContainText("2 selected");
       await page.getByRole("button", { name: "Duplicate", exact: true }).click();
       await expect(titles).toHaveCount(4);
       await page.reload();
