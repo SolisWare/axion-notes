@@ -93,6 +93,8 @@ function MainWindow(props: MainWindowProps) {
   const previousNoteLayout = useRef(appSettings.noteLayout);
   const previousShowNoteTitles = useRef(appSettings.showTitles);
   const openNoteWindowNoteIds = useRef<Set<string>>(new Set());
+  // A new draft can be registered before the previous render's effects run.
+  // Only remove IDs on save, deletion, or lock.
   const draftNoteIds = useRef(new Set<string>());
     
   const isDeleteAllButtonDisabled = notes.length === 0;
@@ -157,6 +159,7 @@ function MainWindow(props: MainWindowProps) {
   const clearNotesAccessState = useCallback(() => {
     isNotesAccessLockedRef.current = true;
     openNoteWindowNoteIds.current.clear();
+    draftNoteIds.current.clear();
     setNotesAccessLocked(true);
     setNotes([]);
     setSelectedNoteIds(new Set());
@@ -300,11 +303,6 @@ function MainWindow(props: MainWindowProps) {
 
   useEffect(() => {
     const availableNoteIds = new Set(notes.map((note) => note.id));
-    for (const id of draftNoteIds.current) {
-      if (!availableNoteIds.has(id)) {
-        draftNoteIds.current.delete(id);
-      }
-    }
 
     if (notes.length === 0) {
       setIsSelectionMode(false);
@@ -559,9 +557,11 @@ function MainWindow(props: MainWindowProps) {
         });
         break;
       case "deleteNote":
+        draftNoteIds.current.delete(event.noteId);
         setNotes((prevNotes) => prevNotes.filter((note) => note.id !== event.noteId));
         break;
       case "deleteAllNotes":
+        draftNoteIds.current.clear();
         setNotes([]);
         break;
     }

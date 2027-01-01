@@ -292,6 +292,23 @@ describe("MainWindow desktop integration", () => {
     expect(desktopApi.storage.setNoteOrder).not.toHaveBeenCalled();
   });
 
+  it("saves the position of a note created during a custom order update", async () => {
+    renderMainWindow({ appSettings: { ...defaultAppSettings, notesSortOrder: NoteSortOrder.CUSTOM } });
+    await waitFor(() => expect(lastHomeProps().notes).toHaveLength(2));
+
+    // Deliver New Note as the menu reconnects, before the previous order's effects run.
+    vi.mocked(desktopApi.menu.onMenuNewNote).mockImplementationOnce((addNote) => {
+      addNote();
+      return vi.fn();
+    });
+    act(() => emitNotesChange?.({ type: "setNoteOrder", noteIds: ["first", "second"] }));
+
+    const [draft] = lastHomeProps().notes;
+    expect(lastHomeProps().notes.map((note) => note.id)).toEqual([draft.id, "first", "second"]);
+    act(() => lastHomeProps().handleNoteSave({ ...draft, title: "Third" }));
+    expect(desktopApi.storage.setNoteOrder).toHaveBeenCalledWith([draft.id, "first", "second"]);
+  });
+
   it("saves custom order once per new note, preserving pins and excluding untouched drafts", async () => {
     const pinned = { ...firstNote, isPinned: true };
     desktopApi.storage.getNotesWithAccessState.mockResolvedValue({
