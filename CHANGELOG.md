@@ -23,6 +23,9 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Fixed a bug that could prevent the desktop app from clearing copied note text after changing unrelated settings
 - Fixed a bug in the web app that could hide newly created notes after pinning or reordering notes in another tab
 
+### Security
+- Updated dependencies to address reported security vulnerabilities
+
 ## [v0.5.1] - December 24, 2026 - Vault
 
 ### Changed
