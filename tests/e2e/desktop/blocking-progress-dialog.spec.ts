@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -8,6 +8,7 @@
  */
 import { expect, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { openSettings } from "../../utils/e2e/electronMenu";
 
 const encryptionProgressChannel = "security.onEncryptionProgress";
 
@@ -56,19 +57,7 @@ test.describe("Blocking progress dialog", () => {
     await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
     await expect(desktopApp.page.getByText("You don't have any notes yet!")).toBeVisible();
 
-    const settingsPagePromise = desktopApp.app.waitForEvent("window");
-    await desktopApp.app.evaluate(({ Menu }) => {
-      const settingsMenuItem = Menu.getApplicationMenu()?.getMenuItemById("settings");
-
-      if (!settingsMenuItem) {
-        throw new Error("Could not find the Settings menu item.");
-      }
-
-      settingsMenuItem.click(undefined as never, undefined as never, undefined as never);
-    });
-    const settingsPage = await settingsPagePromise;
-
-    await settingsPage.waitForLoadState("domcontentloaded");
+    const settingsPage = await openSettings(desktopApp);
     await settingsPage.getByRole("button", { name: "Security" }).click();
     await expect(settingsPage.getByRole("heading", { name: "Security" })).toBeVisible();
 

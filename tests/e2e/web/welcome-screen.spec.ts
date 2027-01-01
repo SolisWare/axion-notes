@@ -1,16 +1,14 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, test } from "@playwright/test";
+import { clearWebStorage } from "../../utils/e2e/webApp";
 
 test.describe("Welcome screen", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() => localStorage.clear());
-  });
+  test.beforeEach(clearWebStorage);
 
   test("renders on the browser welcome route", async ({ page }) => {
     await page.goto("/welcome");

@@ -1,20 +1,19 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { expect, Locator, Page, test } from "@playwright/test";
+import { expect, Locator, test } from "@playwright/test";
+import { clearWebStorage, openNotesView } from "../../utils/e2e/webApp";
+import { selectAllEditorText } from "../../utils/e2e/editor";
 
 const noteTitle = "Web note window";
 const initialContent = "Initial note content";
 const updatedContent = "Updated in the web note window";
 
 test.describe("Web note window dialog", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() => localStorage.clear());
-  });
+  test.beforeEach(clearWebStorage);
 
   test("opens a note in a named dialog, saves edits, and returns to the notes board", async ({ page }) => {
     await openNotesView(page);
@@ -137,16 +136,8 @@ test.describe("Web note window dialog", () => {
   });
 });
 
-async function openNotesView(page: Page): Promise<void> {
-  await page.goto("/welcome");
-  await page.getByRole("button", { name: "Get Started" }).click();
-  await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByText("You don't have any notes yet!")).toBeVisible();
-}
-
 async function replaceEditorText(editor: Locator, text: string): Promise<void> {
-  await editor.click();
-  await editor.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await selectAllEditorText(editor);
   await editor.press("Backspace");
   await editor.type(text);
 }

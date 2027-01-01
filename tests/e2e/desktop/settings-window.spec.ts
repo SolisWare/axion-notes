@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem, openSettings } from "../../utils/e2e/electronMenu";
 
 test.describe("Settings window", () => {
   let desktopApp: TestElectronApp | undefined;
@@ -50,7 +51,7 @@ test.describe("Settings window", () => {
     const settingsPage = await openSettings(desktopApp);
     await expect(settingsPage.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
 
-    await clickSettingsMenuItem(desktopApp);
+    await clickNativeMenuItem(desktopApp, "settings");
 
     await expect.poll(() => desktopApp!.app.evaluate(({ BrowserWindow }) => {
       return BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed() && window.webContents.getURL().includes("#/settings")).length;
@@ -92,25 +93,3 @@ test.describe("Settings window", () => {
     await expect.poll(async () => (await desktopApp!.page.evaluate(() => window.api.settings.getSettings()))?.dragAndDropSortingEnabled).toBe(false);
   });
 });
-
-async function openSettings(desktopApp: TestElectronApp) {
-  const settingsPagePromise = desktopApp.app.waitForEvent("window");
-  await clickSettingsMenuItem(desktopApp);
-
-  const settingsPage = await settingsPagePromise;
-  await settingsPage.waitForLoadState("domcontentloaded");
-
-  return settingsPage;
-}
-
-async function clickSettingsMenuItem(desktopApp: TestElectronApp): Promise<void> {
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const settingsMenuItem = Menu.getApplicationMenu()?.getMenuItemById("settings");
-
-    if (!settingsMenuItem) {
-      throw new Error("Could not find the Settings menu item.");
-    }
-
-    settingsMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
-}

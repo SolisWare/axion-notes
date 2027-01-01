@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -9,6 +9,7 @@
 import { expect, test } from "@playwright/test";
 import { NoteLayoutPreference } from "../../../src/settings/NoteLayoutPreference";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem } from "../../utils/e2e/electronMenu";
 
 test.describe("View menu", () => {
   let desktopApp: TestElectronApp | undefined;
@@ -98,23 +99,18 @@ test.describe("View menu", () => {
 });
 
 async function clickViewMenuItem(desktopApp: TestElectronApp, menuItemId: string): Promise<void> {
-  await desktopApp.app.evaluate(({ BrowserWindow, Menu }, id) => {
-    const menuItem = Menu.getApplicationMenu()?.getMenuItemById(id);
+  await desktopApp.app.evaluate(({ BrowserWindow }) => {
     const mainWindow = BrowserWindow.getAllWindows().find((window) =>
       !window.isDestroyed() && window.webContents.getURL().includes("#/main")
     );
-
-    if (!menuItem) {
-      throw new Error(`Could not find the ${id} View menu item.`);
-    }
 
     if (!mainWindow) {
       throw new Error("Could not find the main Axion Notes window.");
     }
 
     mainWindow.focus();
-    menuItem.click(undefined as never, undefined as never, undefined as never);
-  }, menuItemId);
+  });
+  await clickNativeMenuItem(desktopApp, menuItemId);
 }
 
 async function getMainWindowIsResizable(desktopApp: TestElectronApp): Promise<boolean | undefined> {

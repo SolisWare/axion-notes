@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem, openWindowFromMenu } from "../../utils/e2e/electronMenu";
 
 test.describe("License window", () => {
   let desktopApp: TestElectronApp | undefined;
@@ -25,29 +26,13 @@ test.describe("License window", () => {
     desktopApp = await launchTestElectronApp();
     userDataDir = desktopApp.userDataDir;
 
-    const licenseWindowPromise = desktopApp.app.waitForEvent("window");
-    await clickLicenseMenuItem(desktopApp);
-    const licenseWindow = await licenseWindowPromise;
-
-    await licenseWindow.waitForLoadState("domcontentloaded");
+    const licenseWindow = await openWindowFromMenu(desktopApp, "viewLicense");
     await expect(licenseWindow.getByRole("heading", { name: "Axion Notes License Notice" })).toBeVisible();
 
-    await clickLicenseMenuItem(desktopApp);
+    await clickNativeMenuItem(desktopApp, "viewLicense");
     await expect.poll(() => getOpenLicenseWindowCount(desktopApp!)).toBe(1);
   });
 });
-
-async function clickLicenseMenuItem(desktopApp: TestElectronApp): Promise<void> {
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const licenseMenuItem = Menu.getApplicationMenu()?.getMenuItemById("viewLicense");
-
-    if (!licenseMenuItem) {
-      throw new Error("Could not find the View License menu item.");
-    }
-
-    licenseMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
-}
 
 async function getOpenLicenseWindowCount(desktopApp: TestElectronApp): Promise<number> {
   return desktopApp.app.evaluate(({ BrowserWindow }) => {

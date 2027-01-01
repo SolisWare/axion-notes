@@ -1,11 +1,13 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { expect, Locator, Page, test } from "@playwright/test";
+import { expect, Page, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem } from "../../utils/e2e/electronMenu";
+import { selectAllEditorText } from "../../utils/e2e/editor";
 
 test.describe("Dashed lists", () => {
   let desktopApp: TestElectronApp | undefined;
@@ -26,7 +28,7 @@ test.describe("Dashed lists", () => {
     userDataDir = desktopApp.userDataDir;
 
     await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
-    await addNote(desktopApp);
+    await clickNativeMenuItem(desktopApp, "newNote");
 
     const mainEditor = desktopApp.page.locator(".ProseMirror");
     await expect(mainEditor).toBeVisible();
@@ -36,8 +38,8 @@ test.describe("Dashed lists", () => {
     const noteEditor = noteWindow.locator(".ProseMirror");
 
     await expect(noteEditor).toBeVisible();
-    await selectAllEditorText(noteWindow, noteEditor);
-    await applyDashedListFromNativeMenu(desktopApp);
+    await selectAllEditorText(noteEditor);
+    await clickNativeMenuItem(desktopApp, "formatDashedList");
     await expect(noteEditor.locator("ul[data-list-marker-type='dash']")).toContainText("Dashed item");
 
     await closeNoteWindow(noteWindow);
@@ -47,38 +49,10 @@ test.describe("Dashed lists", () => {
   });
 });
 
-async function addNote(desktopApp: TestElectronApp): Promise<void> {
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const newNoteMenuItem = Menu.getApplicationMenu()?.getMenuItemById("newNote");
-
-    if (!newNoteMenuItem) {
-      throw new Error("Could not find the New note menu item.");
-    }
-
-    newNoteMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
-}
-
 async function closeNoteWindow(noteWindow: Page): Promise<void> {
   const closed = noteWindow.waitForEvent("close");
   await noteWindow.evaluate(() => window.api.appWindow.close());
   await closed;
-}
-
-async function applyDashedListFromNativeMenu(desktopApp: TestElectronApp): Promise<void> {
-  await expect.poll(() => desktopApp.app.evaluate(({ Menu }) => {
-    return Menu.getApplicationMenu()?.getMenuItemById("formatDashedList")?.enabled ?? false;
-  })).toBe(true);
-
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const dashedListMenuItem = Menu.getApplicationMenu()?.getMenuItemById("formatDashedList");
-
-    if (!dashedListMenuItem) {
-      throw new Error("Could not find the Dashed list menu item.");
-    }
-
-    dashedListMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
 }
 
 async function getNoteId(page: Page, content: string): Promise<string> {
@@ -106,9 +80,4 @@ async function openNoteWindow(desktopApp: TestElectronApp, noteId: string): Prom
 
   await noteWindow.waitForLoadState("domcontentloaded");
   return noteWindow;
-}
-
-async function selectAllEditorText(page: Page, editor: Locator): Promise<void> {
-  await editor.click();
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
 }

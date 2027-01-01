@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -13,6 +13,7 @@ import { NoteType } from "../../../src/types/NoteType";
 import { BackupArchiveReader } from "../../../electron/storage/BackupArchiveReader";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
 import { getTestMainWindowState, setTestMainWindowBounds } from "../../utils/e2e/mainWindowState";
+import { openSettings } from "../../utils/e2e/electronMenu";
 
 const backupFileName = "axion-notes-backup.zip";
 const archivedNote: NoteType = {
@@ -278,24 +279,6 @@ async function getStoredNotes(page: Page): Promise<Array<Pick<NoteType, "content
     id: note.id,
     title: note.title
   })));
-}
-
-async function openSettings(desktopApp: TestElectronApp): Promise<Page> {
-  const settingsPagePromise = desktopApp.app.waitForEvent("window");
-
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const settingsMenuItem = Menu.getApplicationMenu()?.getMenuItemById("settings");
-
-    if (!settingsMenuItem) {
-      throw new Error("Could not find the Settings menu item.");
-    }
-
-    settingsMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
-
-  const settingsPage = await settingsPagePromise;
-  await settingsPage.waitForLoadState("domcontentloaded");
-  return settingsPage;
 }
 
 async function setUpBackups(settingsPage: Page): Promise<void> {

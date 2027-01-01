@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, Page, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem, openSettings } from "../../utils/e2e/electronMenu";
 
 const password = "V7$kQ2!xLp9#Nz4";
 const noteTitle = "Encrypted E2E note";
@@ -59,13 +60,7 @@ test.describe("Note encryption", () => {
         window.api.storage.setNote({ ...note, title: `Revision ${revision}` });
       }
     });
-    await desktopApp.app.evaluate(({ Menu }) => {
-      const item = Menu.getApplicationMenu()?.getMenuItemById("secureLock");
-      if (!item?.enabled) {
-        throw new Error("Secure Lock is unavailable.");
-      }
-      item.click(undefined as never, undefined as never, undefined as never);
-    });
+    await clickNativeMenuItem(desktopApp, "secureLock");
     await expect(desktopApp.page.getByRole("heading", { name: "Your notes are locked" })).toBeVisible();
     await expect.poll(() => desktopApp!.app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("secureLock")?.enabled
@@ -131,23 +126,4 @@ async function expectNotes(page: Page, expectedTitles: string[]): Promise<void> 
     title,
     content: noteContent
   })));
-}
-
-async function openSettings(desktopApp: TestElectronApp): Promise<Page> {
-  const settingsPagePromise = desktopApp.app.waitForEvent("window");
-
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const settingsMenuItem = Menu.getApplicationMenu()?.getMenuItemById("settings");
-
-    if (!settingsMenuItem) {
-      throw new Error("Could not find the Settings menu item.");
-    }
-
-    settingsMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
-
-  const settingsPage = await settingsPagePromise;
-  await settingsPage.waitForLoadState("domcontentloaded");
-
-  return settingsPage;
 }

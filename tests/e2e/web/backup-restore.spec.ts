@@ -1,17 +1,15 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
-import { expect, Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { clearWebStorage, openNotesView } from "../../utils/e2e/webApp";
 
 test.describe("Web backup restore", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() => localStorage.clear());
-  });
+  test.beforeEach(clearWebStorage);
 
   test("adds backup notes by default when current notes exist", async ({ page }) => {
     await openNotesView(page);
@@ -110,11 +108,4 @@ function createBackupArchive(): Buffer {
   };
 
   return Buffer.from(zipSync(files));
-}
-
-async function openNotesView(page: Page): Promise<void> {
-  await page.goto("/welcome");
-  await page.getByRole("button", { name: "Get Started" }).click();
-  await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByText("You don't have any notes yet!")).toBeVisible();
 }

@@ -5,12 +5,10 @@
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, Page, test } from "@playwright/test";
+import { clearWebStorage, openNotesView } from "../../utils/e2e/webApp";
 
 test.describe("Web toolbar", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() => localStorage.clear());
-  });
+  test.beforeEach(clearWebStorage);
 
   test.describe("toolbar flow", () => {
     test("loads the notes view with the web toolbar", async ({ page }) => {
@@ -289,13 +287,6 @@ test.describe("Web toolbar", () => {
     });
   });
 });
-
-async function openNotesView(page: Page) {
-  await page.goto("/welcome");
-  await page.getByRole("button", { name: "Get Started" }).click();
-  await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByText("You don't have any notes yet!")).toBeVisible();
-}
 
 async function addNoteFromToolbar(page: Page) {
   await page.getByRole("button", { name: "New note" }).click();

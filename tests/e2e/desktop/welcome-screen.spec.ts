@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  */
 import { expect, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem } from "../../utils/e2e/electronMenu";
 
 test.describe("Welcome screen", () => {
   let desktopApp: TestElectronApp | undefined;
@@ -92,29 +93,10 @@ test.describe("Welcome screen", () => {
     await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
     await expect(desktopApp.page.getByText("You don't have any notes yet!")).toBeVisible();
 
-    await desktopApp.app.evaluate(({ Menu }) => {
-      const welcomeMenuItem = Menu.getApplicationMenu()?.getMenuItemById("welcome");
-      welcomeMenuItem?.click(undefined as never, undefined as never, undefined as never);
-    });
+    await clickNativeMenuItem(desktopApp, "welcome");
 
     await expect(desktopApp.page.getByRole("heading", { name: "Welcome to Axion Notes" })).toBeVisible();
     await desktopApp.page.getByRole("button", { name: "Get Started" }).click();
     await expect(desktopApp.page.getByText("You don't have any notes yet!")).toBeVisible();
   });
 });
-
-async function clickNativeMenuItem(desktopApp: TestElectronApp, menuItemId: string): Promise<void> {
-  await expect.poll(() => desktopApp.app.evaluate(({ Menu }, id) => {
-    return Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled ?? false;
-  }, menuItemId)).toBe(true);
-
-  await desktopApp.app.evaluate(({ Menu }, id) => {
-    const menuItem = Menu.getApplicationMenu()?.getMenuItemById(id);
-
-    if (!menuItem) {
-      throw new Error(`Could not find the ${id} menu item.`);
-    }
-
-    menuItem.click(undefined as never, undefined as never, undefined as never);
-  }, menuItemId);
-}

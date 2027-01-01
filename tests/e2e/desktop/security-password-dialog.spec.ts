@@ -1,13 +1,14 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
  *
  * @author Michael Polowczuk
  */
-import { expect, Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { launchTestElectronApp, removeTestUserDataDir, TestElectronApp } from "../../utils/e2e/electronApp";
+import { clickNativeMenuItem, openSettings } from "../../utils/e2e/electronMenu";
 
 const lockPassword = "V7$kQ2!xLp9#Nz4";
 
@@ -45,15 +46,7 @@ test.describe("Security password dialog", () => {
     await expect(settingsPage.getByRole("dialog", { name: "Set lock password" })).not.toBeVisible();
     await expect(settingsPage.getByRole("checkbox", { name: "Lock screen" })).toBeChecked();
 
-    await desktopApp.app.evaluate(({ Menu }) => {
-      const lockNotesMenuItem = Menu.getApplicationMenu()?.getMenuItemById("lockNotes");
-
-      if (!lockNotesMenuItem) {
-        throw new Error("Could not find the Lock Notes menu item.");
-      }
-
-      lockNotesMenuItem.click(undefined as never, undefined as never, undefined as never);
-    });
+    await clickNativeMenuItem(desktopApp, "lockNotes");
 
     await expect(desktopApp.page.getByRole("heading", { name: "Your notes are locked" })).toBeVisible();
     await expect.poll(() => settingsPage.isClosed()).toBe(true);
@@ -84,22 +77,3 @@ test.describe("Security password dialog", () => {
     await expect(passwordStrength).not.toContainText("Enter a password to estimate its strength.");
   });
 });
-
-async function openSettings(desktopApp: TestElectronApp): Promise<Page> {
-  const settingsPagePromise = desktopApp.app.waitForEvent("window");
-
-  await desktopApp.app.evaluate(({ Menu }) => {
-    const settingsMenuItem = Menu.getApplicationMenu()?.getMenuItemById("settings");
-
-    if (!settingsMenuItem) {
-      throw new Error("Could not find the Settings menu item.");
-    }
-
-    settingsMenuItem.click(undefined as never, undefined as never, undefined as never);
-  });
-
-  const settingsPage = await settingsPagePromise;
-  await settingsPage.waitForLoadState("domcontentloaded");
-
-  return settingsPage;
-}
