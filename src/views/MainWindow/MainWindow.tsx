@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2023-2026 SolisWare and contributors.
+ * Copyright (c) 2023-2027 SolisWare and contributors.
  * 
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -32,6 +32,7 @@ import { NoteColorPreference } from "../../settings/noteColorPreference";
 import { NoteLayoutPreference } from "../../settings/NoteLayoutPreference";
 import { NoteSortOrder } from "../../settings/noteSortOrder";
 import { UserAgent } from "../../utils/UserAgent";
+import { duplicateNote } from "../../utils/duplicateNote";
 import { Formatter } from "../../utils/dt-formatter/Formatter";
 import { getNotesWithPinnedNote, getNotesWithUnpinnedNote, isPinnedNote } from "../../utils/notePinning";
 import { sortNotes } from "../../utils/noteSorting";
@@ -423,34 +424,22 @@ function MainWindow(props: MainWindowProps) {
     );
   }
 
+  const saveDuplicates = useCallback((nextNotes: NoteType[], copies: NoteType[]) => {
+    // The browser reports each save synchronously. Insert the copies before those events arrive.
+    setNotes(nextNotes);
+    copies.forEach((copy) => window.api.storage.setNote(copy));
+
+    if (currentNotesSortOrder.current === NoteSortOrder.CUSTOM || copies.some(isPinnedNote)) {
+      saveNoteOrder(nextNotes);
+    }
+  }, [saveNoteOrder]);
+
   function handleDuplicateNote(note: NoteType) {
-    const now = new Date();
-    const duplicatedNote = {
-      ...note,
-      id: nanoid(),
-      pinnedOn: isPinnedNote(note) ? now : note.pinnedOn,
-      pinnedFromNoteIds: undefined,
-      createdOn: now,
-      lastModifiedOn: now
-    };
-
-    window.api.storage.setNote(duplicatedNote);
-    setNotes((prevNotes) => {
-      const noteIndex = prevNotes.findIndex((prevNote) => prevNote.id === note.id);
-
-      if (noteIndex < 0) {
-        return [duplicatedNote, ...prevNotes];
-      }
-
-      const nextNotes = [...prevNotes];
-      nextNotes.splice(noteIndex + 1, 0, duplicatedNote);
-
-      if (currentNotesSortOrder.current === NoteSortOrder.CUSTOM || isPinnedNote(duplicatedNote)) {
-        saveNoteOrder(nextNotes);
-      }
-
-      return nextNotes;
-    });
+    const copy = duplicateNote(note);
+    const nextNotes = [...notes];
+    const index = notes.findIndex((source) => source.id === note.id);
+    nextNotes.splice(index + 1, 0, copy);
+    saveDuplicates(nextNotes, [copy]);
   }
 
   const handleDuplicateSelectedNotes = useCallback(() => {
@@ -458,39 +447,22 @@ function MainWindow(props: MainWindowProps) {
       return;
     }
 
-    const selectedNoteIdSet = new Set(selectedNoteIds);
     const now = new Date();
-
-    setNotes((prevNotes) => {
-      const nextNotes = prevNotes.flatMap((note) => {
-        if (!selectedNoteIdSet.has(note.id)) {
-          return [note];
-        }
-
-        const duplicatedNote = {
-          ...note,
-          id: nanoid(),
-          pinnedOn: isPinnedNote(note) ? now : note.pinnedOn,
-          pinnedFromNoteIds: undefined,
-          createdOn: now,
-          lastModifiedOn: now
-        };
-
-        window.api.storage.setNote(duplicatedNote);
-
-        return [note, duplicatedNote];
-      });
-
-      if (currentNotesSortOrder.current === NoteSortOrder.CUSTOM || nextNotes.some((note) => selectedNoteIdSet.has(note.id) && isPinnedNote(note))) {
-        saveNoteOrder(nextNotes);
+    const copies: NoteType[] = [];
+    const nextNotes = notes.flatMap((note) => {
+      if (!selectedNoteIds.has(note.id)) {
+        return [note];
       }
 
-      return nextNotes;
+      const copy = duplicateNote(note, now);
+      copies.push(copy);
+      return [note, copy];
     });
 
+    saveDuplicates(nextNotes, copies);
     setSelectedNoteIds(new Set());
     setIsSelectionMode(false);
-  }, [saveNoteOrder, selectedNoteIds]);
+  }, [notes, saveDuplicates, selectedNoteIds]);
 
   useEffect(() => {
     const handleDocumentKeyDown = (event: KeyboardEvent) => {

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -167,7 +167,23 @@ describe("NoteWindow", () => {
     expect(desktopApi.noteWindow.open).toHaveBeenCalledWith("duplicated-note", { offsetFromCurrentWindow: true });
   });
 
-  it("unpinns a pinned stored note and persists its updated order", async () => {
+  it("gives a pinned duplicate its own pin time without the original note's order history", async () => {
+    const pinned = { ...initialNote, isPinned: true, pinnedOn: initialNote.createdOn, pinnedFromNoteIds: ["other", initialNote.id] };
+    desktopApi.storage.getNotes = vi.fn().mockResolvedValue([pinned]);
+    render(<NoteWindow appSettings={defaultAppSettings} noteId={pinned.id} theme={SystemTheme.LIGHT} />);
+    await screen.findByTestId("note");
+
+    act(() => lastRenderedNoteProps().handleDuplicateNote(pinned));
+
+    const [copy] = vi.mocked(desktopApi.storage.setNote).mock.calls[0];
+    expect(copy).toMatchObject({ id: "duplicated-note", isPinned: true, content: pinned.content });
+    expect(copy.pinnedOn).toEqual(copy.createdOn);
+    expect(copy.lastModifiedOn).toEqual(copy.createdOn);
+    expect(copy.pinnedFromNoteIds).toBeUndefined();
+    expect(pinned.pinnedFromNoteIds).toEqual(["other", initialNote.id]);
+  });
+
+  it("unpins a pinned stored note and persists its updated order", async () => {
     const pinnedNote = { ...initialNote, isPinned: true, pinnedOn: new Date("2026-11-10T12:01:00.000Z") };
     desktopApi.storage.getNotes = vi.fn().mockResolvedValue([pinnedNote]);
     render(<NoteWindow appSettings={defaultAppSettings} noteId={pinnedNote.id} theme={SystemTheme.LIGHT} />);

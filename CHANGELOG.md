@@ -1,5 +1,5 @@
 <!--
-Copyright (c) 2026 SolisWare and contributors.
+Copyright (c) 2026-2027 SolisWare and contributors.
 
 All rights reserved. Licensed under the MIT license.
 See the LICENSE.txt file in the project root directory for details.
@@ -16,6 +16,8 @@ The format is inspired by Keep a Changelog, and this project uses release tags f
 - Updated Swedish translation, contributed by Weblate user @bittin1ddc447d824349b2
 
 ### Fixed
+- Fixed the web app showing an extra copy after duplicating a note
+- Fixed copies of pinned notes inheriting the original pin time and position history in focused note windows
 - Fixed new notes moving to the bottom of Custom order after reloading the web app or restarting the desktop app
 - The web app now warns when autosave fails and lets you retry saving your changes
 - Fixed a bug that could prevent the desktop app from clearing copied note text after changing unrelated settings

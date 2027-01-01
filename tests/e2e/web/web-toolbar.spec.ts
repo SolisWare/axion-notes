@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -30,6 +30,24 @@ test.describe("Web toolbar", () => {
 
       await expect(page.getByPlaceholder("Title")).toBeVisible();
       await expect(page.getByText("You don't have any notes yet!")).not.toBeVisible();
+    });
+
+    test("shows exactly one copy per duplicated note before and after reload", async ({ page }) => {
+      await openNotesView(page);
+      await addNoteFromToolbar(page);
+      const titles = page.getByPlaceholder("Title", { exact: true });
+      await titles.fill("Original");
+      await titles.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Duplicate", exact: true }).click();
+      await expect(titles).toHaveCount(2);
+      await expect(titles.last()).toHaveValue("Original");
+
+      await page.getByRole("button", { name: "Select notes" }).click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+      await expect(titles).toHaveCount(4);
+      await page.reload();
+      await expect(titles).toHaveCount(4);
     });
 
     test("keeps a new note after pinning an older note in another tab", async ({ page, context }) => {

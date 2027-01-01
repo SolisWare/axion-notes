@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -7,7 +7,6 @@
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { CssBaseline, IconButton } from "@mui/material";
 import { ThemeProvider } from "@mui/system";
-import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Note from "../../components/Note";
@@ -16,6 +15,7 @@ import { AppSettings } from "../../settings/AppSettings";
 import { NoteSizePreference } from "../../settings/noteSizePreference";
 import { AppTheme } from "../../theme/AppTheme";
 import { SystemTheme } from "../../theme/SystemTheme";
+import { duplicateNote } from "../../utils/duplicateNote";
 import { Formatter } from "../../utils/dt-formatter/Formatter";
 import { getNotesWithPinnedNote, getNotesWithUnpinnedNote, isPinnedNote } from "../../utils/notePinning";
 import styles from "./NoteWindow.module.css";
@@ -96,14 +96,7 @@ function NoteWindow(props: NoteWindowProps) {
   }
 
   function handleDuplicateNote(note: NoteType) {
-    const now = new Date();
-    const duplicatedNote = {
-      ...note,
-      id: nanoid(),
-      createdOn: now,
-      lastModifiedOn: now
-    };
-
+    const duplicatedNote = duplicateNote(note);
     window.api.storage.setNote(duplicatedNote);
     if (props.onOpenNote) {
       props.onOpenNote(duplicatedNote.id);
