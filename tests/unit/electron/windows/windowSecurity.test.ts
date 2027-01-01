@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -126,6 +126,22 @@ describe("windowSecurity", () => {
     expect(window.webContents.loadURL).toHaveBeenCalledWith(allowedUrl);
   });
 
+  it.each(["window", "web contents"])("skips navigation recovery after destruction of the %s", async (target) => {
+    vi.useFakeTimers();
+    const file = path.join(process.cwd(), "index.html");
+    const window = createWindow(pathToFileURL(file).toString());
+    registerWindowNavigationGuards(window, { allowedFilePaths: [file] });
+
+    getWillNavigateHandler(window)(createNavigationEvent(), "https://example.com/navigation");
+    const destroyed = target === "window" ? window : window.webContents;
+    vi.mocked(destroyed.isDestroyed).mockReturnValue(true);
+    window.webContents.getURL.mockClear();
+    await vi.runAllTimersAsync();
+
+    expect(window.webContents.getURL).not.toHaveBeenCalled();
+    expect(window.webContents.loadURL).not.toHaveBeenCalled();
+  });
+
   it("keeps the latest allowed URL through navigation lifecycle events before restoring it", async () => {
     vi.useFakeTimers();
     const firstAllowedUrl = pathToFileURL(path.join(process.cwd(), "index.html")).toString();
@@ -198,7 +214,9 @@ function createWindow(currentUrl = ""): BrowserWindow & {
   };
 } {
   return {
+    isDestroyed: vi.fn(() => false),
     webContents: {
+      isDestroyed: vi.fn(() => false),
       getURL: vi.fn(() => currentUrl),
       loadURL: vi.fn(async () => undefined),
       on: vi.fn(),

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 SolisWare and contributors.
+ * Copyright (c) 2026-2027 SolisWare and contributors.
  *
  * All rights reserved. Licensed under the MIT license.
  * See the LICENSE.txt file in the project root directory for details.
@@ -95,7 +95,11 @@ function getAllowedNavigationUrl(url: string, options: NavigationGuardOptions): 
 
 function restoreAllowedNavigationIfNeeded(window: BrowserWindow, options: NavigationGuardOptions, lastAllowedNavigationUrl: string | undefined): void {
   setTimeout(() => {
-    if (!lastAllowedNavigationUrl || isAllowedAppNavigation(window.webContents.getURL(), options)) {
+    if (!lastAllowedNavigationUrl || window.isDestroyed() || window.webContents.isDestroyed()) {
+      return;
+    }
+
+    if (isAllowedAppNavigation(window.webContents.getURL(), options)) {
       return;
     }
 
