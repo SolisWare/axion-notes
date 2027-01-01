@@ -468,5 +468,6 @@
   "discardUnsavedChangesWarning": "Alla osparade ändringar går permanent förlorade. Detta går inte att ångra.",
   "savingChanges": "Sparar ändringar",
   "savingBeforeQuit": "Vänligen vänta medan dina anteckningar sparas innan du stänger.",
-  "savingBeforeRestart": "Vänligen vänta medan dina anteckningar sparas innan du startar om."
+  "savingBeforeRestart": "Vänligen vänta medan dina anteckningar sparas innan du startar om.",
+  "browserNoteSaveFailed": "Kunde inte spara ändringarna i den här webbläsaren. Låt fliken vara öppen och försök igen."
 }
